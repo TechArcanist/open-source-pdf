@@ -25,6 +25,24 @@ Interface: consistent SVG icon set, category sidebar, **Ctrl/⌘ + K command pal
 
 Extras: **batch mode** (drop many files on any single-file tool), **installable & offline** (PWA — works without a connection after first use), light/dark theme, paste-to-upload, `/` to search.
 
+## GitHub cloud (optional, free, private)
+
+Each person can connect **their own private GitHub repository**. The site still has no server and never sees anyone's files.
+
+- **Save to GitHub** on every result (and *Save all*), stored as `open-source-pdf/files/<date>/<name>`
+- **Open from GitHub** under every drop zone, and an **“Open in…”** menu in the Cloud panel to send a saved file straight into any tool
+- **Settings sync** across devices: favourites, recent tools, saved tool options, theme and language (`open-source-pdf/settings.json`)
+- Files up to 100 MB (GitHub's limit); saving never overwrites — a second `merged.pdf` the same day becomes `merged (2).pdf`
+
+**Connecting with a token (works immediately, no setup):** create a private repository, then a
+[fine-grained token](https://github.com/settings/personal-access-tokens/new) limited to that one repository with
+**Contents: Read and write**, and paste it into the Cloud panel. The token is kept only in that browser and sent only to `api.github.com`.
+
+**“Sign in with GitHub” button (optional, same design as NotePad Studio):**
+1. Create a GitHub App (Settings → Developer settings → GitHub Apps): Callback URL = your site address, *Request user authorization (OAuth) during installation* on, Repository permissions → **Contents: Read and write**, no webhook.
+2. Deploy `netlify/functions/gh-auth.mjs` on Netlify and set `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `ALLOWED_ORIGINS` (your site address).
+3. In `js/cloud.js` fill `GH_APP` (slug + client ID), `AUTH_URL` (the function URL) and `SIGNIN_HOSTS`.
+
 ## Deploy on GitHub Pages
 
 1. Create a new GitHub repository and push this folder to it:
@@ -82,6 +100,8 @@ js/tools6.js   visual tools (sign, crop, forms, tables), bookmarks, links, viewe
 js/tools7.js   Adobe-Scan-style scanner, digital signatures + verification, handwriting OCR
 js/i18n.js     interface translations
 js/icons.js    SVG icon set + tool→icon mapping
+js/cloud.js    GitHub cloud: save/open files, settings sync (token or Sign in with GitHub)
+netlify/       optional sign-in helper for the “Sign in with GitHub” button
 sw.js          service worker (offline support)
 js/app.js      router, home grid, upload/options/results UI
 ```

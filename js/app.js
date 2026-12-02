@@ -269,6 +269,7 @@ function showResults(res, secs) {
     } }, tr('👁 Preview')));
     if (r.orig && isPdf) act.append(h('button', { type: 'button', class: 'btn', onclick: () => { if (prev) { prev.remove(); prev = null; return; } prev = comparePanel(r); row.after(prev); } }, tr('🔍 Compare quality')));
     act.append(h('button', { type: 'button', class: 'btn primary', onclick: () => saveAs(r.blob, r.name) }, tr('⬇ Download')));
+    if (typeof cloudSaveBtn === 'function') act.append(cloudSaveBtn([r]));
     row.append(act); box.append(row);
   });
   const pdfs = res.filter(r => r.blob.type === 'application/pdf');
@@ -279,7 +280,7 @@ function showResults(res, secs) {
         h('option', { value: '' }, tr('Choose a tool…')), ...next.map(t => h('option', { value: t.id }, t.name)))));
   }
   if (res.length > 1) box.append(h('div', { class: 'res-row' }, h('div', { class: 'n' }, `${res.length} files`), h('div', { class: 'res-act' },
-    h('button', { type: 'button', class: 'btn primary', onclick: async e => { const b = e.target; b.disabled = true; b.textContent = 'Zipping…'; try { saveAs(await makeZip(res), (tool.id) + '.zip'); } finally { b.disabled = false; b.textContent = '⬇ Download all (ZIP)'; } } }, tr('⬇ Download all (ZIP)')))));
+    typeof cloudSaveBtn === 'function' ? cloudSaveBtn(res, 'Save all to GitHub') : '', h('button', { type: 'button', class: 'btn primary', onclick: async e => { const b = e.target; b.disabled = true; b.textContent = 'Zipping…'; try { saveAs(await makeZip(res), (tool.id) + '.zip'); } finally { b.disabled = false; b.textContent = '⬇ Download all (ZIP)'; } } }, tr('⬇ Download all (ZIP)')))));
   box.hidden = false; box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 

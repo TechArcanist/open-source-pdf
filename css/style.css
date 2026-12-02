@@ -200,6 +200,24 @@ details summary{cursor:pointer}
 .prose h2{font-size:1.8rem;margin:.2em 0 .4em}.prose h3{margin:1.6em 0 .3em}.prose li{margin:.3em 0}
 code{background:var(--surface2);padding:1px 6px;border-radius:6px;font-size:.88em}
 
+
+/* ---------- GitHub cloud ---------- */
+.cloud-btn{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 12px;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:10px;font:inherit;font-size:.86rem;font-weight:600;cursor:pointer}
+.cloud-btn:hover{background:var(--surface2)}
+.cloud-btn.on{border-color:color-mix(in srgb,var(--ok) 45%,var(--line));color:var(--ok)}
+.cloud-btn.err{border-color:color-mix(in srgb,var(--err) 45%,var(--line));color:var(--err)}
+.cloud-box{max-width:620px}
+.cloud-head{display:flex;gap:12px;align-items:flex-start;padding:16px 18px;border-bottom:1px solid var(--line)}
+.cloud-head>div:nth-child(2){flex:1;min-width:0}.cloud-head h3{margin:0 0 2px;font-size:1.05rem}.cloud-head p{margin:0}
+.cloud-body{padding:16px 18px;max-height:65vh;overflow:auto}
+.cloud-steps{margin:6px 0 12px;padding-inline-start:20px;color:var(--muted);font-size:.88rem}.cloud-steps li{margin:4px 0}
+.cloud-list{display:grid;gap:6px}
+.cloud-row{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);width:100%;font:inherit;color:inherit;text-align:start}
+.cloud-row .meta{min-width:0;flex:1}.cloud-row .name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cloud-row.pick{cursor:pointer}.cloud-row.pick:hover{border-color:var(--accent);background:var(--accent-soft)}
+.cloud-open{margin:10px auto 0;display:flex}
+@media(max-width:560px){.cloud-btn span{display:none}.cloud-btn{padding:0 10px}}
+
 /* ---------- footer ---------- */
 .foot{border-top:1px solid var(--line);background:var(--surface);padding:36px 0 28px;color:var(--muted);font-size:.88rem}
 .foot-grid{display:grid;grid-template-columns:2fr 1fr 1fr;gap:28px}
