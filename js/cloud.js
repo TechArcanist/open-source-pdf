@@ -255,3 +255,54 @@ window.addEventListener('hashchange', () => setTimeout(syncCloudOpenBtn, 0));
 syncCloudOpenBtn(); cloudStatus();
 if (new URLSearchParams(location.search).get('code')) signInCallback();
 else if (cloudOn()) pullSettings().then(() => cloudStatus('ok')).catch(e => cloudStatus('err', e.message));
+
+/* ===================================================================== */
+/* Share links: a SECRET Gist in the sharer's own GitHub account holds   */
+/* the file; the link pdf.techarcanist.com/#share=<id> opens it here.    */
+/* ===================================================================== */
+const SHARE_MAX = 7 * 1048576;   // gists are text: base64 adds a third, so keep files to ~7 MB
+const shareUrl = id => location.origin + location.pathname.replace(/index\.html$/, '') + '#share=' + id;
+function cloudShareBtn(r) {
+  const b = h('button', { class: 'btn', type: 'button', title: 'Create a private link anyone can open', html: svgIcon('link', 16) + '<span>Share link</span>', onclick: async () => {
+    if (!cloudOn()) return openCloud('Connect your GitHub to create share links. The file is stored as a secret Gist in your own account.');
+    if (r.blob.size > SHARE_MAX) return toast(`Share links work for files up to ${fmtSize(SHARE_MAX)}. Save it to GitHub instead.`);
+    b.disabled = true; b.lastChild.textContent = 'Creating link…';
+    try {
+      const data = { app: 'open-source-pdf', v: 1, name: r.name, type: r.blob.type || mimeOf(r.name), size: r.blob.size, created: new Date().toISOString(), b64: u8b64(new Uint8Array(await r.blob.arrayBuffer())) };
+      const g = await gh('/gists', { method: 'POST', body: { description: `Shared from Open Source PDF: ${r.name}`, public: false, files: { 'shared-file.osp.json': { content: JSON.stringify(data) } } } });
+      showShareLink(shareUrl(g.id), g.html_url, r.name);
+    } catch (e) {
+      toast(e.status === 403 || e.status === 404 ? (GH.mode === 'app' ? 'GitHub needs your OK for share links: sign in again and approve the new “Gists” permission.' : 'Your token needs the Gists permission (Account permissions → Gists: Read and write).') : 'Could not create the link: ' + e.message);
+      if ((e.status === 403 || e.status === 404) && GH.mode === 'app') openCloud('Share links need one extra permission. Click “Sign in with GitHub” and approve “Gists”.');
+    } finally { b.disabled = false; b.lastChild.textContent = 'Share link'; }
+  } });
+  return b;
+}
+async function showShareLink(url, gistUrl, name) {
+  modal.hidden = false; const box = modal.firstChild, inp = h('input', { type: 'text', value: url, readonly: true, onclick: e => e.target.select() }), qr = h('canvas', { width: 180, height: 180, style: 'border-radius:8px;background:#fff;display:block;margin:4px auto 0' });
+  box.replaceChildren(h('div', { class: 'cloud-head' }, h('div', { class: 'ico', html: svgIcon('link', 20) }), h('div', {}, h('h3', {}, 'Share link ready'), h('p', { class: 'sub' }, name)), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Close', html: svgIcon('x', 18), onclick: closeCloud })),
+    h('div', { class: 'cloud-body' }, h('div', { style: 'display:flex;gap:8px' }, inp, h('button', { class: 'btn primary', type: 'button', onclick: () => navigator.clipboard.writeText(url).then(() => toast('Link copied'), () => { inp.select(); toast('Press Ctrl+C to copy'); }) }, 'Copy')),
+      navigator.share ? bar(h('button', { class: 'btn', type: 'button', onclick: () => navigator.share({ title: name, url }).catch(() => {}) }, 'Share…')) : '', qr,
+      h('p', { class: 'help', style: 'margin-top:12px' }, 'Anyone with this link can open and download the file — it is not listed anywhere. It is stored as a secret Gist in your GitHub account; ', h('a', { href: gistUrl, target: '_blank', rel: 'noopener' }, 'delete that Gist'), ' to stop sharing.')));
+  try { await lib('qr'); qrPaint(qrBuild(url, 'M'), { fg: '#000', bg: '#fff', margin: 2, style: 'square' }, qr.getContext('2d'), 180); } catch { qr.remove(); }
+}
+async function openShare(id) {
+  if (!/^[0-9a-f]{20,40}$/i.test(id)) return;
+  modal.hidden = false; const box = modal.firstChild, body = h('div', { class: 'cloud-body' }, h('p', { class: 'sub' }, 'Opening shared file…'));
+  box.replaceChildren(h('div', { class: 'cloud-head' }, h('div', { class: 'ico', html: svgIcon('link', 20) }), h('div', {}, h('h3', {}, 'Shared with you'), h('p', { class: 'sub' }, 'Opened from a share link — the file stays on your device.')), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Close', html: svgIcon('x', 18), onclick: () => { closeCloud(); history.replaceState(null, '', location.pathname + '#/'); } })), body);
+  try {
+    const r = await fetch('https://api.github.com/gists/' + id, { headers: { Accept: 'application/vnd.github+json' } }); if (!r.ok) throw new Error(r.status === 404 ? 'This link was deleted or never existed.' : r.status === 403 ? 'GitHub is limiting requests from your network right now. Try again in a few minutes.' : 'GitHub error ' + r.status);
+    const g = await r.json(), f = Object.values(g.files || {}).find(x => /\.osp\.json$/.test(x.filename)); if (!f) throw new Error('This link is not an Open Source PDF share.');
+    const d = JSON.parse(f.truncated ? await (await fetch(f.raw_url)).text() : f.content); if (d.app !== 'open-source-pdf' || !d.b64) throw new Error('This shared file is damaged.');
+    const safeName = String(d.name || 'shared-file').replace(/[\\/:*?"<>|]+/g, '_').slice(0, 120), type = mimeOf(safeName), file = new File([b64u8(d.b64)], safeName, { type });
+    const tools = TOOLS.filter(t => !t.standalone && matchesAccept(file, t.accept)), prevBox = h('div');
+    const pick = h('select', { style: 'width:auto;max-width:220px', 'aria-label': 'Open in tool', onchange: e => { if (!e.target.value) return; chain = [file]; closeCloud(); location.hash = '#/' + e.target.value; } }, h('option', { value: '' }, 'Open in a tool…'), ...tools.map(t => h('option', { value: t.id }, t.name)));
+    const canPrev = type === 'application/pdf' || type.startsWith('image/');
+    body.replaceChildren(h('div', { class: 'cloud-row' }, h('div', { class: 'meta' }, h('div', { class: 'name' }, safeName), h('div', { class: 'sub' }, `${fmtSize(file.size)}${g.owner?.login ? ' · shared by ' + g.owner.login : ''} · ${new Date(g.created_at).toLocaleDateString()}`))),
+      bar(h('button', { class: 'btn primary', type: 'button', html: svgIcon('download', 16) + '<span>Download</span>', onclick: () => saveAs(file, safeName) }),
+        canPrev ? h('button', { class: 'btn', type: 'button', html: svgIcon('eye', 16) + '<span>Preview</span>', onclick: () => { if (prevBox.firstChild) return prevBox.replaceChildren(); const u = URL.createObjectURL(file); prevBox.append(type === 'application/pdf' ? h('iframe', { class: 'preview', src: u, title: 'Preview' }) : h('img', { class: 'imgprev', src: u, alt: safeName })); } }) : '',
+        tools.length ? pick : '', cloudOn() ? cloudSaveBtn([{ name: safeName, blob: file }], 'Save to my GitHub') : ''), prevBox,
+      h('p', { class: 'help', style: 'margin-top:10px' }, 'Only open files from people you trust.'));
+  } catch (e) { body.replaceChildren(h('p', { class: 'warn' }, 'This share link could not be opened. ' + e.message)); }
+}
+{ const m = location.hash.match(/^#share=([0-9a-f]+)/i); if (m) openShare(m[1]); }

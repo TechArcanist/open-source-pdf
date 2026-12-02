@@ -4,6 +4,7 @@
 const LANGS = [['en', 'English'], ['es', 'Español'], ['fr', 'Français'], ['de', 'Deutsch'], ['pt', 'Português'], ['hi', 'हिन्दी'], ['ar', 'العربية'], ['zh', '中文']];
 const I18N = {
   es: {
+    'Made by': 'Creado por',
     'Categories': 'Categorías',
     'Popular tools': 'Herramientas populares',
     'Recently used': 'Usadas recientemente',
@@ -27,6 +28,7 @@ const I18N = {
     '✔ Done!': '✔ ¡Listo!', '👁 Preview': '👁 Vista previa', '⬇ Download': '⬇ Descargar', '⬇ Download all (ZIP)': '⬇ Descargar todo (ZIP)', 'Choose a tool…': 'Elige una herramienta…', '➜ Keep going': '➜ Continuar', 'Send this result straight into another tool — no re-uploading': 'Envía este resultado directamente a otra herramienta, sin volver a subirlo', '🔍 Compare quality': '🔍 Comparar calidad',
   },
   fr: {
+    'Made by': 'Créé par',
     'Categories': 'Catégories',
     'Popular tools': 'Outils populaires',
     'Recently used': 'Utilisés récemment',
@@ -50,6 +52,7 @@ const I18N = {
     '✔ Done!': '✔ Terminé !', '👁 Preview': '👁 Aperçu', '⬇ Download': '⬇ Télécharger', '⬇ Download all (ZIP)': '⬇ Tout télécharger (ZIP)', 'Choose a tool…': 'Choisir un outil…', '➜ Keep going': '➜ Continuer', 'Send this result straight into another tool — no re-uploading': 'Envoyez ce résultat directement vers un autre outil, sans le renvoyer', '🔍 Compare quality': '🔍 Comparer la qualité',
   },
   de: {
+    'Made by': 'Erstellt von',
     'Categories': 'Kategorien',
     'Popular tools': 'Beliebte Werkzeuge',
     'Recently used': 'Zuletzt verwendet',
@@ -73,6 +76,7 @@ const I18N = {
     '✔ Done!': '✔ Fertig!', '👁 Preview': '👁 Vorschau', '⬇ Download': '⬇ Herunterladen', '⬇ Download all (ZIP)': '⬇ Alles herunterladen (ZIP)', 'Choose a tool…': 'Werkzeug wählen…', '➜ Keep going': '➜ Weitermachen', 'Send this result straight into another tool — no re-uploading': 'Dieses Ergebnis direkt an ein anderes Werkzeug senden — ohne erneuten Upload', '🔍 Compare quality': '🔍 Qualität vergleichen',
   },
   pt: {
+    'Made by': 'Criado por',
     'Categories': 'Categorias',
     'Popular tools': 'Ferramentas populares',
     'Recently used': 'Usadas recentemente',
@@ -96,6 +100,7 @@ const I18N = {
     '✔ Done!': '✔ Pronto!', '👁 Preview': '👁 Pré-visualizar', '⬇ Download': '⬇ Baixar', '⬇ Download all (ZIP)': '⬇ Baixar tudo (ZIP)', 'Choose a tool…': 'Escolha uma ferramenta…', '➜ Keep going': '➜ Continuar', 'Send this result straight into another tool — no re-uploading': 'Envie este resultado direto para outra ferramenta, sem novo upload', '🔍 Compare quality': '🔍 Comparar qualidade',
   },
   hi: {
+    'Made by': 'निर्माता:',
     'Categories': 'श्रेणियाँ',
     'Popular tools': 'लोकप्रिय टूल',
     'Recently used': 'हाल में उपयोग किए गए',
@@ -119,6 +124,7 @@ const I18N = {
     '✔ Done!': '✔ हो गया!', '👁 Preview': '👁 पूर्वावलोकन', '⬇ Download': '⬇ डाउनलोड', '⬇ Download all (ZIP)': '⬇ सब डाउनलोड करें (ZIP)', 'Choose a tool…': 'टूल चुनें…', '➜ Keep going': '➜ आगे बढ़ें', 'Send this result straight into another tool — no re-uploading': 'इस नतीजे को सीधे दूसरे टूल में भेजें — दोबारा अपलोड नहीं', '🔍 Compare quality': '🔍 गुणवत्ता की तुलना',
   },
   ar: {
+    'Made by': 'من إنشاء',
     'Categories': 'الفئات',
     'Popular tools': 'الأدوات الشائعة',
     'Recently used': 'استُخدمت مؤخرًا',
@@ -142,6 +148,7 @@ const I18N = {
     '✔ Done!': '✔ تم!', '👁 Preview': '👁 معاينة', '⬇ Download': '⬇ تنزيل', '⬇ Download all (ZIP)': '⬇ تنزيل الكل (ZIP)', 'Choose a tool…': 'اختر أداة…', '➜ Keep going': '➜ تابع', 'Send this result straight into another tool — no re-uploading': 'أرسل هذه النتيجة مباشرة إلى أداة أخرى دون إعادة رفعها', '🔍 Compare quality': '🔍 مقارنة الجودة',
   },
   zh: {
+    'Made by': '制作：',
     'Categories': '分类',
     'Popular tools': '热门工具',
     'Recently used': '最近使用',

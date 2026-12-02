@@ -33,7 +33,7 @@ h1,h2,h3{letter-spacing:-.02em;line-height:1.2}
 .cmd:hover{border-color:var(--line2)}.cmd span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 kbd{font:600 .72rem var(--font);border:1px solid var(--line2);border-bottom-width:2px;border-radius:6px;padding:1px 6px;color:var(--muted);background:var(--surface)}
 .top-nav{display:flex;align-items:center;gap:6px}
-.top-nav a{color:var(--muted);text-decoration:none;padding:8px 10px;border-radius:8px;font-weight:500;font-size:.9rem;display:inline-flex;gap:6px;align-items:center}
+.top-nav a{color:var(--muted);text-decoration:none;padding:8px 10px;border-radius:8px;font-weight:500;font-size:.9rem;display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
 .top-nav a:hover{background:var(--surface2);color:var(--text)}
 .icon-btn{width:38px;height:38px;display:grid;place-items:center;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:10px;cursor:pointer;padding:0}
 .icon-btn:hover{background:var(--surface2)}
@@ -227,6 +227,7 @@ code{background:var(--surface2);padding:1px 6px;border-radius:6px;font-size:.88e
 
 /* ---------- responsive / rtl ---------- */
 [dir=rtl] .tool-head,[dir=rtl] .top-in{flex-direction:row-reverse}
+@media(max-width:860px){.top-nav a[data-nav=home]{display:none}}
 @media(max-width:980px){
   .layout{grid-template-columns:minmax(0,1fr);gap:16px}
   .side{position:static;max-height:none;overflow:visible;padding:0}.side-h{display:none}

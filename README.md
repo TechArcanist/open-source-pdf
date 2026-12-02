@@ -31,6 +31,7 @@ Each person can connect **their own private GitHub repository**. The site still 
 
 - **Save to GitHub** on every result (and *Save all*), stored as `open-source-pdf/files/<date>/<name>`
 - **Open from GitHub** under every drop zone, and an **“Open in…”** menu in the Cloud panel to send a saved file straight into any tool
+- **Share links**: a secret Gist in the sharer's own GitHub holds the file (up to ~7 MB); anyone with the `#share=` link can open, preview, download or open it in a tool. Needs the app's **Gists: Read and write** account permission (or a token with Gists access)
 - **Settings sync** across devices: favourites, recent tools, saved tool options, theme and language (`open-source-pdf/settings.json`)
 - Files up to 100 MB (GitHub's limit); saving never overwrites — a second `merged.pdf` the same day becomes `merged (2).pdf`
 
@@ -141,6 +142,10 @@ Be realistic about quality: these are *small* models. Translation (Opus-MT), sea
 - **Handwriting**: reads neat, single-line handwriting in English; messy or cursive-connected writing and non-English scripts will be unreliable.
 - **Translation of the interface** covers the site shell, categories and common buttons; tool names and descriptions stay in English (use your browser's page translation for those).
 - “Edit existing text” covers the old text with the page background and types the new text in a standard font — it does not edit the original font data.
+
+## Credits
+
+Made by **[Tech Arcanist](https://techarcanist.com)** — Lavitra Sahu.
 
 ## License
 

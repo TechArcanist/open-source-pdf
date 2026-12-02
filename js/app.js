@@ -271,6 +271,7 @@ function showResults(res, secs) {
     if (r.orig && isPdf) act.append(h('button', { type: 'button', class: 'btn', onclick: () => { if (prev) { prev.remove(); prev = null; return; } prev = comparePanel(r); row.after(prev); } }, tr('🔍 Compare quality')));
     act.append(h('button', { type: 'button', class: 'btn primary', onclick: () => saveAs(r.blob, r.name) }, tr('⬇ Download')));
     if (typeof cloudSaveBtn === 'function') act.append(cloudSaveBtn([r]));
+    if (typeof cloudShareBtn === 'function') act.append(cloudShareBtn(r));
     row.append(act); box.append(row);
   });
   const pdfs = res.filter(r => r.blob.type === 'application/pdf');
@@ -335,6 +336,7 @@ function route() {
   const hash = location.hash.replace(/^#\/?/, ''), views = { home: $('#view-home'), tool: $('#view-tool'), about: $('#view-about') };
   Object.values(views).forEach(v => v.hidden = true);
   if (!hash) { views.home.hidden = false; tool = null; document.title = 'Open Source PDF — Free PDF tools that run in your browser'; return; }
+  if (/^share=/.test(hash)) { views.home.hidden = false; tool = null; if (typeof openShare === 'function') openShare(hash.slice(6)); return; }
   if (hash === 'about') { views.about.hidden = false; window.scrollTo({ top: 0 }); return; }
   const t = TOOLS.find(x => x.id === hash);
   if (!t) { location.hash = '#/'; return; }
