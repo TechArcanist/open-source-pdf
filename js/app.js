@@ -13,7 +13,8 @@
   });
   // auto-link to the GitHub repo when hosted on GitHub Pages (user.github.io/repo)
   const m = location.hostname.match(/^([^.]+)\.github\.io$/), repo = location.pathname.split('/')[1];
-  if (m) { const u = `https://github.com/${m[1]}${repo ? '/' + repo : ''}`; $('#gh-link').href = u; $('#gh-link2').href = u; }
+  const u = m ? `https://github.com/${m[1]}${repo ? '/' + repo : ''}` : 'https://github.com/TechArcanist/open-source-pdf';   // forks on *.github.io link to themselves
+  $('#gh-link').href = u; $('#gh-link2').href = u;
 })();
 
 /* ---------- language ---------- */
