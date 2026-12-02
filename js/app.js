@@ -1,0 +1,231 @@
+/* Open Source PDF — UI shell: routing, home grid, tool pages, results */
+'use strict';
+
+/* ---------- theme & repo link ---------- */
+(function initTheme() {
+  const saved = localStorage.getItem('osp-theme');
+  const dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  $('#theme').addEventListener('click', () => {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next; localStorage.setItem('osp-theme', next);
+  });
+  // auto-link to the GitHub repo when hosted on GitHub Pages (user.github.io/repo)
+  const m = location.hostname.match(/^([^.]+)\.github\.io$/), repo = location.pathname.split('/')[1];
+  if (m) $('#gh-link').href = `https://github.com/${m[1]}${repo ? '/' + repo : ''}`;
+})();
+
+/* ---------- home ---------- */
+let activeCat = 'all';
+const KEYWORDS = {
+  merge: 'combine join concatenate', split: 'separate divide cut', compress: 'reduce shrink size smaller optimize', 'pdf-to-jpg': 'image picture photo convert jpeg',
+  'pdf-to-png': 'image picture convert', 'images-to-pdf': 'jpg jpeg png photo picture convert', 'pdf-to-word': 'docx doc convert office', 'word-to-pdf': 'docx doc office',
+  'pdf-to-excel': 'xlsx spreadsheet table convert', 'excel-to-pdf': 'xlsx xls csv spreadsheet', 'pdf-to-pptx': 'powerpoint slides ppt presentation', protect: 'password encrypt lock secure',
+  unlock: 'password decrypt remove restriction', ocr: 'scan recognize text searchable', edit: 'annotate text highlight draw fill form', sign: 'signature esign', watermark: 'stamp',
+  redact: 'blackout censor hide remove sensitive', organize: 'reorder rearrange sort pages', 'remove-pages': 'delete', 'extract-pages': 'select', 'page-numbers': 'numbering bates', metadata: 'properties info author title',
+  nup: 'booklet handout sheet', resize: 'a4 letter paper size', crop: 'trim margin', 'scan-to-pdf': 'camera mobile photo document scanner',
+};
+function renderTabs() {
+  const tabs = $('#tabs'); tabs.replaceChildren();
+  CATS.forEach(([id, label]) => {
+    const n = id === 'all' ? TOOLS.length : TOOLS.filter(t => t.cat === id).length;
+    tabs.append(h('button', { class: 'tab', role: 'tab', 'aria-selected': String(activeCat === id), onclick: () => { activeCat = id; renderTabs(); renderGrid(); } }, `${label} `, h('small', {}, n)));
+  });
+}
+function renderGrid() {
+  const q = $('#q').value.trim().toLowerCase(), grid = $('#grid'); grid.replaceChildren();
+  const list = TOOLS.filter(t => (activeCat === 'all' || t.cat === activeCat) &&
+    (!q || (t.name + ' ' + t.desc + ' ' + t.id + ' ' + (KEYWORDS[t.id] || '')).toLowerCase().includes(q)));
+  list.forEach(t => grid.append(h('a', { class: 'card', href: '#/' + t.id, style: `--cc:${CAT_COLOR[t.cat]}` },
+    t.badge && h('span', { class: 'badge' }, t.badge), h('div', { class: 'ico' }, t.icon), h('h3', {}, t.name), h('p', {}, t.desc))));
+  $('#empty').hidden = list.length > 0;
+}
+$('#q').addEventListener('input', () => { if ($('#q').value && activeCat !== 'all') { activeCat = 'all'; renderTabs(); } renderGrid(); });
+document.addEventListener('keydown', e => { if (e.key === '/' && !/input|textarea|select/i.test(e.target.tagName)) { e.preventDefault(); location.hash = '#/'; $('#q').focus(); } });
+
+/* ---------- tool page ---------- */
+let tool = null, ctx = null;
+const el = { drop: $('#drop'), input: $('#file-in'), files: $('#files'), extra: $('#extra'), opts: $('#opts'), actions: $('#actions'), run: $('#run'),
+  progress: $('#progress'), error: $('#error'), notice: $('#notice'), results: $('#results') };
+
+function matchesAccept(file, accept) {
+  if (!accept) return true;
+  return accept.split(',').some(a => { a = a.trim().toLowerCase(); return !a ? false : a.startsWith('.') ? file.name.toLowerCase().endsWith(a) : a.endsWith('/*') ? file.type.startsWith(a.slice(0, -1)) : file.type === a; });
+}
+function openTool(t) {
+  tool = t;
+  ctx = { files: [], opts: {}, state: {}, note: null,
+    progress(f, msg) { if (f != null) $('.bar i', el.progress).style.width = Math.round(f * 100) + '%'; if (msg) $('span', el.progress).textContent = msg; },
+    setOpt(k, v) { ctx.opts[k] = v; const inp = $(`[data-key="${k}"]`, el.opts); if (inp) { if (inp.type === 'checkbox') inp.checked = !!v; else inp.value = v; } },
+    setNote(m) { ctx.note = m; } };
+  document.title = `${t.name} — Open Source PDF`;
+  $('#t-title').textContent = t.name; $('#t-desc').textContent = t.desc;
+  const ic = $('#t-icon'); ic.textContent = t.icon; ic.style.setProperty('--cc', CAT_COLOR[t.cat]);
+  el.input.multiple = !!t.multiple; el.input.accept = t.accept || ''; if (t.capture) el.input.setAttribute('capture', 'environment'); else el.input.removeAttribute('capture');
+  $('#drop-title').textContent = t.multiple ? 'Drop files here' : 'Drop a file here';
+  $('#drop-hint').textContent = t.hint || (t.multiple ? 'You can select several files' : '');
+  clearOutput(); renderFields(t); renderFiles(); updateVisibility();
+  window.scrollTo({ top: 0 });
+}
+const minFiles = t => t.min ?? 1;
+function updateVisibility() {
+  const ok = ctx.files.length >= minFiles(tool), has = ctx.files.length > 0;
+  const showOpts = (ok || minFiles(tool) === 0) && (tool.fields.length > 0);
+  el.opts.hidden = !showOpts; el.actions.hidden = !(ok || minFiles(tool) === 0) || (minFiles(tool) > 0 && !has);
+  el.extra.hidden = !has;
+  el.run.textContent = tool.cta || ({ merge: 'Merge PDF', split: 'Split PDF', compress: 'Compress PDF', ocr: 'Start OCR', protect: 'Protect PDF', unlock: 'Unlock PDF', edit: 'Save edited PDF', organize: 'Save PDF', sign: 'Sign PDF', redact: 'Redact PDF' }[tool.id] || tool.name);
+  if (tool.id === 'merge' && has && !ok) { $('#drop-hint').textContent = 'Add at least one more PDF to merge'; }
+}
+function clearOutput() { el.error.hidden = el.notice.hidden = el.results.hidden = el.progress.hidden = true; el.results.replaceChildren(); }
+function showError(e) { console.error(e); el.error.textContent = '⚠ ' + (e?.message || e); el.error.hidden = false; el.progress.hidden = true; }
+
+/* fields */
+function renderFields(t) {
+  el.opts.replaceChildren(); ctx.opts = {};
+  const rows = [];
+  t.fields.forEach(f => {
+    ctx.opts[f.key] = f.default ?? (f.type === 'checkbox' ? false : '');
+    let input;
+    const set = v => { ctx.opts[f.key] = v; refreshShow(); };
+    const common = { 'data-key': f.key, id: 'f-' + f.key };
+    if (f.type === 'select') input = h('select', { ...common, onchange: e => set(e.target.value) }, ...f.options.map(([v, l]) => h('option', { value: v, selected: String(v) === String(f.default) }, l)));
+    else if (f.type === 'checkbox') { input = h('input', { ...common, type: 'checkbox', checked: !!f.default, onchange: e => set(e.target.checked) }); }
+    else if (f.type === 'textarea') input = h('textarea', { ...common, spellcheck: 'false', oninput: e => set(e.target.value) }, f.default || '');
+    else if (f.type === 'range') {
+      const out = h('b', {}, f.default); input = h('input', { ...common, type: 'range', min: f.min, max: f.max, value: f.default, oninput: e => { out.textContent = e.target.value; set(+e.target.value); } });
+      input = h('div', {}, input, h('span', { class: 'help' }, 'Value: ', out));
+    }
+    else if (f.type === 'file') input = h('input', { ...common, type: 'file', accept: f.accept, onchange: e => set(e.target.files[0] || null) });
+    else if (f.type === 'signature') {
+      const pad = makeSigPad(); ctx.opts[f.key] = pad;
+      input = h('div', {}, pad, h('div', { class: 'toolbar' }, h('button', { type: 'button', class: 'mini', style: 'padding:0 12px', onclick: () => pad.clearPad() }, 'Clear')));
+    }
+    else {
+      const num = f.type === 'number';
+      input = h('input', { ...common, type: f.type || 'text', value: f.default ?? '', min: f.min, max: f.max, step: f.step, autocomplete: f.type === 'password' ? 'new-password' : 'off',
+        oninput: e => set(num ? (e.target.value === '' ? '' : +e.target.value) : e.target.value) });
+    }
+    let wrapEl;
+    if (f.type === 'checkbox') wrapEl = h('div', { class: 'field' + (f.wide ? ' wide' : '') }, h('label', { class: 'check', for: 'f-' + f.key }, input, f.label));
+    else wrapEl = h('div', { class: 'field' + (f.wide || f.type === 'textarea' || f.type === 'signature' ? ' wide' : '') },
+      h('label', { for: 'f-' + f.key }, f.label), input, f.help && h('span', { class: 'help' }, f.help));
+    rows.push([f, wrapEl]); el.opts.append(wrapEl);
+  });
+  function refreshShow() { rows.forEach(([f, w]) => { if (f.showIf) w.hidden = !f.showIf(ctx.opts); }); }
+  refreshShow();
+}
+
+/* files */
+function addFiles(list) {
+  const incoming = [...list].filter(f => { const ok = matchesAccept(f, tool.accept); if (!ok) toast(`“${f.name}” is not a supported file type here.`); return ok; });
+  if (!incoming.length) return;
+  clearOutput();
+  const items = incoming.map(f => new Item(f));
+  ctx.files = tool.multiple ? ctx.files.concat(items) : [items[0]];
+  afterFilesChanged();
+}
+async function afterFilesChanged() {
+  renderFiles(); updateVisibility();
+  if (tool.onFiles && ctx.files.length) { try { await tool.onFiles(ctx); } catch (e) { toast('Could not read file: ' + e.message); } }
+  if (tool.custom) {
+    ctx.state = {}; el.extra.replaceChildren(h('p', { class: 'sub' }, 'Loading preview…'));
+    if (ctx.files.length) { try { await tool.ui(ctx, el.extra); } catch (e) { el.extra.replaceChildren(); showError(e); } }
+  }
+}
+function renderFiles() {
+  el.files.replaceChildren();
+  if (tool.custom && !ctx.files.length) el.extra.replaceChildren();
+  let dragIdx = null;
+  ctx.files.forEach((it, idx) => {
+    const thumb = h('img', { class: 'thumb', alt: '' }), sub = h('div', { class: 'sub' }, fmtSize(it.size));
+    if (/^image\//.test(it.file.type)) { thumb.src = URL.createObjectURL(it.file); thumb.onload = () => URL.revokeObjectURL(thumb.src); }
+    else if (it.isPdf) pdfThumb(it, thumb, sub); else thumb.style.visibility = 'hidden';
+    const li = h('li', { class: 'file', draggable: tool.reorder ? 'true' : null },
+      tool.reorder && h('span', { class: 'grip', title: 'Drag to reorder' }, '⠿'), thumb,
+      h('div', { class: 'meta' }, h('div', { class: 'name', title: it.name }, it.name), sub),
+      tool.reorder && ctx.files.length > 1 && h('button', { type: 'button', class: 'mini', title: 'Move up', 'aria-label': 'Move up', onclick: () => move(idx, -1) }, '↑'),
+      tool.reorder && ctx.files.length > 1 && h('button', { type: 'button', class: 'mini', title: 'Move down', 'aria-label': 'Move down', onclick: () => move(idx, 1) }, '↓'),
+      h('button', { type: 'button', class: 'mini', title: 'Remove', 'aria-label': 'Remove ' + it.name, onclick: () => { ctx.files.splice(idx, 1); clearOutput(); afterFilesChanged(); } }, '✕'));
+    if (tool.reorder) {
+      li.addEventListener('dragstart', () => { dragIdx = idx; li.classList.add('dragging'); });
+      li.addEventListener('dragend', () => li.classList.remove('dragging'));
+      li.addEventListener('dragover', e => e.preventDefault());
+      li.addEventListener('drop', e => { e.preventDefault(); e.stopPropagation(); if (dragIdx == null || dragIdx === idx) return; const [m] = ctx.files.splice(dragIdx, 1); ctx.files.splice(idx, 0, m); dragIdx = null; renderFiles(); });
+    }
+    el.files.append(li);
+  });
+}
+function move(i, d) { const j = i + d; if (j < 0 || j >= ctx.files.length) return; [ctx.files[i], ctx.files[j]] = [ctx.files[j], ctx.files[i]]; renderFiles(); }
+async function pdfThumb(it, img, sub) {
+  try {
+    await lib('pdfjs');
+    const doc = await pdfjsLib.getDocument({ data: (await it.bytes()).slice(), password: it.password || undefined }).promise;
+    const c = await renderPage(doc, 1, 0.3); img.src = c.toDataURL('image/jpeg', 0.6);
+    sub.textContent = `${fmtSize(it.size)} · ${doc.numPages} page${doc.numPages > 1 ? 's' : ''}`;
+  } catch (e) { img.style.visibility = 'hidden'; if (e?.name === 'PasswordException') sub.textContent = fmtSize(it.size) + ' · 🔒 password-protected'; }
+}
+
+/* drop zone */
+el.drop.addEventListener('click', () => el.input.click());
+el.drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.input.click(); } });
+el.input.addEventListener('change', () => { addFiles(el.input.files); el.input.value = ''; });
+['dragenter', 'dragover'].forEach(ev => document.addEventListener(ev, e => { if (tool && !$('#view-tool').hidden) { e.preventDefault(); el.drop.classList.add('over'); } }));
+['dragleave', 'drop'].forEach(ev => document.addEventListener(ev, e => { if (ev === 'dragleave' && e.relatedTarget) return; el.drop.classList.remove('over'); }));
+document.addEventListener('drop', e => { if (tool && !$('#view-tool').hidden && e.dataTransfer?.files?.length) { e.preventDefault(); addFiles(e.dataTransfer.files); } });
+window.addEventListener('paste', e => { if (tool && !$('#view-tool').hidden && e.clipboardData?.files?.length && !/input|textarea/i.test(e.target.tagName)) addFiles(e.clipboardData.files); });
+
+/* run */
+let running = false;
+el.run.addEventListener('click', async () => {
+  if (running) return;
+  if (ctx.files.length < minFiles(tool)) return showError(new Error(tool.id === 'merge' ? 'Add at least two PDF files to merge.' : 'Add a file first.'));
+  running = true; clearOutput(); el.run.disabled = true; el.progress.hidden = false; ctx.progress(0.02, 'Working…'); ctx.note = null;
+  const t0 = performance.now();
+  try {
+    await lib('pdflib');
+    const res = await tool.run(ctx);
+    el.progress.hidden = true; showResults(res || [], ((performance.now() - t0) / 1000).toFixed(1));
+  } catch (e) { showError(e); }
+  finally { running = false; el.run.disabled = false; }
+});
+$('#clear').addEventListener('click', () => { ctx.files = []; clearOutput(); renderFields(tool); afterFilesChanged(); });
+
+function showResults(res, secs) {
+  const box = el.results; box.replaceChildren();
+  if (ctx.note) { el.notice.textContent = 'ℹ ' + ctx.note; el.notice.hidden = false; }
+  if (!res.length) { if (ctx.note) return; box.append(h('h3', {}, 'Done')); box.hidden = false; return; }
+  box.append(h('h3', {}, '✔ Done!'), h('p', { class: 'stat' }, `Finished in ${secs}s — processed entirely on your device.`));
+  res.forEach(r => {
+    let stat = fmtSize(r.blob.size);
+    if (r.compareTo) { const d = Math.round((1 - r.blob.size / r.compareTo) * 100); stat = `${fmtSize(r.compareTo)} → ${fmtSize(r.blob.size)} (${d >= 0 ? '−' + d + '% smaller' : '+' + (-d) + '% larger — original was already well optimised'})`; }
+    const row = h('div', { class: 'res-row' }, h('div', {}, h('div', { class: 'n' }, r.name), h('div', { class: 's' }, stat)));
+    const act = h('div', { class: 'res-act' });
+    const isPdf = r.blob.type === 'application/pdf', isImg = r.blob.type.startsWith('image/');
+    let prev = null;
+    if (isPdf || (isImg && res.length <= 6)) act.append(h('button', { type: 'button', class: 'btn', onclick: () => {
+      if (prev) { prev.remove(); prev = null; return; }
+      const url = URL.createObjectURL(r.blob);
+      prev = isPdf ? h('iframe', { class: 'preview', src: url, title: 'Preview of ' + r.name }) : h('img', { class: 'imgprev', src: url, alt: r.name });
+      row.after(prev);
+    } }, '👁 Preview'));
+    act.append(h('button', { type: 'button', class: 'btn primary', onclick: () => saveAs(r.blob, r.name) }, '⬇ Download'));
+    row.append(act); box.append(row);
+  });
+  if (res.length > 1) box.append(h('div', { class: 'res-row' }, h('div', { class: 'n' }, `${res.length} files`), h('div', { class: 'res-act' },
+    h('button', { type: 'button', class: 'btn primary', onclick: async e => { const b = e.target; b.disabled = true; b.textContent = 'Zipping…'; try { saveAs(await makeZip(res), (tool.id) + '.zip'); } finally { b.disabled = false; b.textContent = '⬇ Download all (ZIP)'; } } }, '⬇ Download all (ZIP)'))));
+  box.hidden = false; box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+/* ---------- router ---------- */
+function route() {
+  const hash = location.hash.replace(/^#\/?/, ''), views = { home: $('#view-home'), tool: $('#view-tool'), about: $('#view-about') };
+  Object.values(views).forEach(v => v.hidden = true);
+  if (!hash) { views.home.hidden = false; tool = null; document.title = 'Open Source PDF — Free PDF tools that run in your browser'; return; }
+  if (hash === 'about') { views.about.hidden = false; window.scrollTo({ top: 0 }); return; }
+  const t = TOOLS.find(x => x.id === hash);
+  if (!t) { location.hash = '#/'; return; }
+  views.tool.hidden = false; openTool(t);
+}
+window.addEventListener('hashchange', route);
+renderTabs(); renderGrid(); route();
+if ('serviceWorker' in navigator && location.protocol === 'https:') { /* reserved for future offline support */ }

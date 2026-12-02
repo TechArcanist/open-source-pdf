@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open Source PDF — Free PDF tools that run in your browser</title>
+<meta name="description" content="Open Source PDF: merge, split, compress, convert, edit, OCR, sign, protect and unlock PDFs. 100% free, open source and private — your files never leave your device.">
+<meta name="theme-color" content="#4f46e5">
+<meta property="og:title" content="Open Source PDF">
+<meta property="og:description" content="Every PDF tool in one place. Free, open source, private. Files never leave your browser.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f46e5'/%3E%3Cpath d='M9 6h9l5 5v15H9z' fill='%23fff'/%3E%3Cpath d='M18 6v5h5' fill='%23c7d2fe'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="#/" aria-label="Open Source PDF home">
+      <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--accent)"/><path d="M9 6h9l5 5v15H9z" fill="#fff"/><path d="M18 6v5h5" fill="#c7d2fe"/><path d="M13 17l-2 2 2 2M19 17l2 2-2 2" stroke="var(--accent)" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Open Source <b>PDF</b></span>
+    </a>
+    <nav class="top-nav" aria-label="Main">
+      <a href="#/" data-nav="home">All tools</a>
+      <a href="#/about">About</a>
+      <a id="gh-link" href="https://github.com/" target="_blank" rel="noopener">GitHub ↗</a>
+      <button id="theme" class="icon-btn" title="Toggle dark / light" aria-label="Toggle theme">🌓</button>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <!-- HOME -->
+  <section id="view-home">
+    <div class="hero">
+      <div class="wrap">
+        <p class="eyebrow">Free · Open source · Private</p>
+        <h1>Every PDF tool you need,<br><span class="grad">right in your browser.</span></h1>
+        <p class="lead">Merge, split, compress, convert, edit, OCR, sign, protect and unlock PDFs. No uploads, no sign-up, no limits, no watermarks. Your files never leave your device.</p>
+        <div class="search">
+          <span aria-hidden="true">🔎</span>
+          <input id="q" type="search" placeholder="Search tools — try “merge”, “jpg”, “word”, “password”…" autocomplete="off" aria-label="Search tools">
+          <kbd>/</kbd>
+        </div>
+      </div>
+    </div>
+    <div class="wrap">
+      <div id="tabs" class="tabs" role="tablist" aria-label="Tool categories"></div>
+      <div id="grid" class="grid"></div>
+      <p id="empty" class="empty" hidden>No tool matches that search. Try another word.</p>
+
+      <div class="why">
+        <div><span>🔒</span><h3>100% private</h3><p>All processing happens locally with WebAssembly and JavaScript. Nothing is ever sent to a server.</p></div>
+        <div><span>♾️</span><h3>No limits</h3><p>No file-size caps, no daily quotas, no watermarks, no account, no ads.</p></div>
+        <div><span>⚡</span><h3>Fast & offline-friendly</h3><p>No upload or download wait. Once loaded, most tools keep working without a connection.</p></div>
+        <div><span>🧩</span><h3>Open source</h3><p>MIT licensed. Read the code, fork it, self-host it on GitHub Pages in a minute.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TOOL -->
+  <section id="view-tool" hidden>
+    <div class="wrap narrow">
+      <a class="back" href="#/">← All tools</a>
+      <div class="tool-head">
+        <div id="t-icon" class="ico lg"></div>
+        <div><h2 id="t-title"></h2><p id="t-desc"></p></div>
+      </div>
+
+      <div id="drop" class="drop" tabindex="0" role="button" aria-label="Choose files">
+        <div class="drop-ico">📄</div>
+        <strong id="drop-title">Drop files here</strong>
+        <span>or <u>click to browse</u></span>
+        <small id="drop-hint"></small>
+        <input id="file-in" type="file" hidden>
+      </div>
+
+      <ul id="files" class="files"></ul>
+      <div id="extra" class="extra"></div>
+      <form id="opts" class="opts" hidden></form>
+
+      <div class="actions" id="actions" hidden>
+        <button id="run" class="btn primary big" type="button">Run</button>
+        <button id="clear" class="btn ghost" type="button">Clear</button>
+      </div>
+      <div id="progress" class="progress" hidden><div class="bar"><i></i></div><span></span></div>
+      <div id="error" class="alert err" role="alert" hidden></div>
+      <div id="notice" class="alert info" hidden></div>
+      <div id="results" class="results" hidden></div>
+    </div>
+  </section>
+
+  <!-- ABOUT -->
+  <section id="view-about" hidden>
+    <div class="wrap narrow prose">
+      <a class="back" href="#/">← All tools</a>
+      <h2>About Open Source PDF</h2>
+      <p>Open Source PDF is a free collection of PDF utilities that run entirely in your web browser. It is built on open-source libraries:
+        <a href="https://pdf-lib.js.org/" target="_blank" rel="noopener">pdf-lib</a>,
+        <a href="https://mozilla.github.io/pdf.js/" target="_blank" rel="noopener">PDF.js</a>,
+        <a href="https://tesseract.projectnaptha.com/" target="_blank" rel="noopener">Tesseract.js</a>,
+        <a href="https://stuk.github.io/jszip/" target="_blank" rel="noopener">JSZip</a>,
+        <a href="https://github.com/mwilliamson/mammoth.js" target="_blank" rel="noopener">mammoth.js</a>,
+        <a href="https://html2canvas.hertzen.com/" target="_blank" rel="noopener">html2canvas</a>,
+        <a href="https://sheetjs.com/" target="_blank" rel="noopener">SheetJS</a> and
+        <a href="https://gitbrent.github.io/PptxGenJS/" target="_blank" rel="noopener">PptxGenJS</a>.</p>
+      <h3>Privacy</h3>
+      <p>Your documents are processed on your own device. There is no backend, no tracking and no analytics. The only network requests are the one-time downloads of the open-source libraries from a public CDN (and OCR language data when you use OCR).</p>
+      <h3>Good to know</h3>
+      <ul>
+        <li><b>Compress (strong), Grayscale, Redact-with-flatten</b> re-render pages as images, so text stops being selectable. Run <b>OCR</b> afterwards to get it back.</li>
+        <li><b>Word / Excel / HTML / Markdown → PDF</b> offers an <i>image-based</i> mode (exact look) and a <i>print</i> mode (selectable text, via your browser's “Save as PDF”).</li>
+        <li><b>PDF → Word / Excel</b> extracts text and layout heuristically; complex designs may need touch-ups.</li>
+        <li><b>Protect</b> uses standard PDF password encryption. Choose a strong password.</li>
+      </ul>
+      <h3>Contribute</h3>
+      <p>Found a bug or want a new tool? Open an issue or pull request on GitHub. Each tool is a small self-contained object in <code>js/tools.js</code>.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <span>© Open Source PDF · MIT License</span>
+    <span>Made with ♥ for the open web · Files never leave your device</span>
+  </div>
+</footer>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="js/core.js"></script>
+<script src="js/tools.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
