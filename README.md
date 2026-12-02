@@ -8,7 +8,7 @@ A static site (plain HTML/CSS/JS, no build step) that you can host on GitHub Pag
 | Category | Tools |
 |---|---|
 | **AI (free, on-device)** | **AI Writing Assistant** (summarize, simplify, rewrite, grammar, key points, action items) · **Ask Your PDF** (semantic search + extractive or written answers with page sources) · **AI Translator** (15+ languages, Opus-MT) · **AI Background Remover** (RMBG) · **AI Speech to Text** (Whisper, SRT/VTT, microphone) · **Auto-Redact Personal Data** (regex + AI name/org/place detection) |
-| **Pro tools** | **Document Scanner** (Adobe-Scan style: camera or photos, automatic page-edge detection, draggable corners, 10 filters — magic colour, lighten, whiteboard, vivid, grayscale, B&W, receipt, sharp text, photo — brightness/contrast, rotate, output shapes A4/Letter/card/square, multi-page reorder, PDF/JPG export, optional searchable OCR) · **Digital Signature** (real PKCS#7 certificate signatures with your .p12/.pfx or a generated self-signed certificate) · **Verify PDF signatures** (document unchanged? who signed?) · **Handwriting to Text** (TrOCR) · **Compress before/after comparison** · **Interface in 8 languages** (English, Español, Français, Deutsch, Português, हिन्दी, العربية, 中文 — site shell, categories and common buttons) |
+| **Pro tools** | **Document Scanner** (camera with **auto-capture**, or photos · scan modes: document, **book** (splits a spread into two pages), **ID/business card** (front + back on one sheet), whiteboard, receipt · automatic page-edge detection with draggable corners · 10 filters · brightness/contrast · **erase-marks brush** · **copy text (OCR)** · rotate · output shapes A4/Letter/card/square · multi-page reorder · PDF/JPG export · optional searchable OCR) · **Digital Signature** (real PKCS#7 certificate signatures with your .p12/.pfx or a generated self-signed certificate) · **Verify PDF signatures** (document unchanged? who signed?) · **Handwriting to Text** (TrOCR) · **Compress before/after comparison** · **Interface in 8 languages** (English, Español, Français, Deutsch, Português, हिन्दी, العربية, 中文 — site shell, categories and common buttons) |
 | **Newest** | **Sign PDF** (draw / type / upload, click to place, initials on every page, dates) · **Crop PDF** (draw the area) · **Add bookmarks / table of contents** · **Add links** (auto-link URLs & e-mails, phrase → URL/page) · **Create fillable form** · **Extract table** (draw a box → Excel/CSV) · **PDF viewer** (search, zoom, night mode) · **Document scanner** (4-corner perspective fix → PDF) · **EPUB ⇄ PDF** · **Invoice/receipt data extractor** · **AI image alt-text** · **Edit existing text** in the visual editor · **“Keep going”**: send any PDF result straight into another tool · remembered settings · Ctrl+Enter to run |
 | **Organize** | Merge · Split · Split by file size · Remove / Extract pages · Remove blank pages · Organize (drag & drop thumbnails) · Rotate · Crop · Reverse · Resize · Multiple pages per sheet · Insert PDF into PDF · Alternate & Mix (front/back scans) · Split pages in half (book scans) · Make booklet · Add margins / note space |
 | **Optimize** | Compress (light / medium / strong / target size) · Repair · OCR (16 languages) · Grayscale · Scan cleanup & night mode · Flatten forms · Edit metadata |
@@ -20,6 +20,8 @@ A static site (plain HTML/CSS/JS, no build step) that you can host on GitHub Pag
 | **Text & Office** | Word & character counter · Case converter · Text compare (diff) · JSON formatter & JSON/CSV/YAML converter · Text cleaner & line tools · Encoder/decoder (Base64, URL, HTML, hex) · Password generator · Read aloud (text-to-speech, PDF too) · Markdown editor (live preview → PDF/HTML) · **Invoice generator** · **Resume / CV maker** · Spreadsheet converter (CSV/XLSX/ODS/JSON/HTML) · Word to text/HTML/Markdown |
 | **QR, Barcode & Images** | (also: Crop/rotate/adjust image · Hash & checksum generator · Lorem ipsum) |
 | **QR, Barcode & Images (details)** | **QR Code Generator** (link, text, Wi-Fi, contact, email, SMS, WhatsApp, location · colours, dots/rounded styles, logo · PNG/SVG/PDF) · QR Scanner (image or live camera) · Barcode Generator (Code 128, EAN, UPC…) · Signature Maker (transparent PNG) · Compress / Resize / Convert images (batch) |
+
+Interface: consistent SVG icon set, category sidebar, **Ctrl/⌘ + K command palette**, favourites ★ and recently-used tools, sticky action bar, light/dark themes, fully responsive.
 
 Extras: **batch mode** (drop many files on any single-file tool), **installable & offline** (PWA — works without a connection after first use), light/dark theme, paste-to-upload, `/` to search.
 
@@ -79,6 +81,7 @@ js/tools5.js   on-device AI tools (Transformers.js) + image edit, hash, lorem
 js/tools6.js   visual tools (sign, crop, forms, tables), bookmarks, links, viewer, EPUB, data extraction
 js/tools7.js   Adobe-Scan-style scanner, digital signatures + verification, handwriting OCR
 js/i18n.js     interface translations
+js/icons.js    SVG icon set + tool→icon mapping
 sw.js          service worker (offline support)
 js/app.js      router, home grid, upload/options/results UI
 ```

@@ -5,20 +5,21 @@
 (function initTheme() {
   const saved = localStorage.getItem('osp-theme');
   const dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  const paint = () => { $('#theme').innerHTML = svgIcon(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon', 18); };
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light'; paint();
   $('#theme').addEventListener('click', () => {
     const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-    document.documentElement.dataset.theme = next; localStorage.setItem('osp-theme', next);
+    document.documentElement.dataset.theme = next; localStorage.setItem('osp-theme', next); paint();
   });
   // auto-link to the GitHub repo when hosted on GitHub Pages (user.github.io/repo)
   const m = location.hostname.match(/^([^.]+)\.github\.io$/), repo = location.pathname.split('/')[1];
-  if (m) $('#gh-link').href = `https://github.com/${m[1]}${repo ? '/' + repo : ''}`;
+  if (m) { const u = `https://github.com/${m[1]}${repo ? '/' + repo : ''}`; $('#gh-link').href = u; $('#gh-link2').href = u; }
 })();
 
 /* ---------- language ---------- */
 (function initLang() {
   const sel = $('#lang'); LANGS.forEach(([c, n]) => sel.append(h('option', { value: c, selected: c === LANG }, n)));
-  sel.addEventListener('change', () => { LANG = sel.value; localStorage.setItem('osp-lang', LANG); applyI18n(); renderTabs(); if (tool) $('#drop-title').textContent = tr(tool.multiple || isBatch(tool) ? 'Drop files here' : 'Drop a file here'); });
+  sel.addEventListener('change', () => { LANG = sel.value; localStorage.setItem('osp-lang', LANG); applyI18n(); renderTabs(); renderGrid(); renderExtras(); if (tool) $('#drop-title').textContent = tr(tool.multiple || isBatch(tool) ? 'Drop files here' : 'Drop a file here'); });
 })();
 
 /* ---------- home ---------- */
@@ -31,23 +32,44 @@ const KEYWORDS = {
   redact: 'blackout censor hide remove sensitive', organize: 'reorder rearrange sort pages', 'remove-pages': 'delete', 'extract-pages': 'select', 'page-numbers': 'numbering bates', metadata: 'properties info author title',
   nup: 'booklet handout sheet', 'digital-sign': 'certificate pkcs7 cryptographic pfx p12 legal esign adobe', 'verify-signatures': 'check validate signed tamper', 'handwriting-ocr': 'handwritten notes trocr cursive', 'add-bookmarks': 'toc outline chapters navigation headings', 'add-links': 'hyperlink url clickable', 'form-builder': 'fillable form fields checkbox dropdown create', 'extract-table': 'table excel csv area select', 'pdf-viewer': 'read open view search zoom dark', 'doc-scanner': 'camera photo paper perspective straighten cam scanner', 'epub-to-pdf': 'ebook book kindle', 'pdf-to-epub': 'ebook book kindle reader', 'invoice-extract': 'receipt total vendor data ocr parse', 'image-alt-text': 'caption describe accessibility seo', 'ai-assistant': 'chatgpt llm rewrite summarize grammar paraphrase writer qwen', 'ai-ask-pdf': 'chat question answer rag chatpdf semantic', 'ai-translate': 'language translation spanish french german hindi', 'ai-remove-bg': 'background removal cutout transparent rmbg photo', 'ai-transcribe': 'whisper audio video subtitles srt speech voice dictation meeting', 'redact-pii': 'anonymize personal data gdpr privacy names ner', 'image-edit': 'crop rotate flip brightness contrast photo editor', 'hash-generator': 'sha256 checksum md5 verify', 'lorem-ipsum': 'placeholder dummy text', 'word-counter': 'count characters reading time letters', 'case-converter': 'uppercase lowercase title camel snake', 'text-diff': 'compare difference changes', 'json-tools': 'format minify validate yaml csv', 'text-cleaner': 'duplicate lines sort trim extract emails', encoder: 'base64 url html hex decode', 'password-generator': 'random secure strong', 'read-aloud': 'tts speech speak voice listen', 'markdown-editor': 'md write preview', 'invoice-maker': 'bill receipt quote estimate', 'resume-maker': 'cv curriculum vitae job', 'spreadsheet-convert': 'csv xlsx excel ods json table', 'word-to-text': 'docx extract markdown html', 'qr-generator': 'qr code maker link url wifi vcard whatsapp create generate barcode', 'qr-scanner': 'read scan decode camera qr', barcode: 'ean upc code128 generate', 'signature-maker': 'sign draw type transparent png esign', 'image-compress': 'photo jpg png webp reduce size exif', 'image-resize': 'photo scale dimensions instagram social', 'image-convert': 'jpg png webp heic format', resize: 'a4 letter paper size', crop: 'trim margin', 'scan-to-pdf': 'camera mobile photo document scanner',
 };
+const CAT_ICONS = { all: 'grid', ai: 'sparkles', organize: 'layout', optimize: 'shrink', to: 'convert', from: 'download', edit: 'pen', analyze: 'search', security: 'lock', utility: 'qr', text: 'text' };
+const POPULAR = ['merge', 'split', 'compress', 'pdf-to-word', 'pdf-to-jpg', 'images-to-pdf', 'sign', 'ocr', 'edit', 'doc-scanner', 'ai-assistant', 'qr-generator'];
+const lsGet = k => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch { return []; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } };
+const getFavs = () => lsGet('osp-fav'), toolById = id => TOOLS.find(t => t.id === id);
+function toggleFav(id) { const f = getFavs(), i = f.indexOf(id); i >= 0 ? f.splice(i, 1) : f.push(id); lsSet('osp-fav', f); }
+const toolMatches = (t, q) => !q || (t.name + ' ' + t.desc + ' ' + t.id + ' ' + (KEYWORDS[t.id] || '')).toLowerCase().includes(q);
 function renderTabs() {
   const tabs = $('#tabs'); tabs.replaceChildren();
   CATS.forEach(([id, label]) => {
     const n = id === 'all' ? TOOLS.length : TOOLS.filter(t => t.cat === id).length;
-    tabs.append(h('button', { class: 'tab', role: 'tab', 'aria-selected': String(activeCat === id), onclick: () => { activeCat = id; renderTabs(); renderGrid(); } }, `${tr(label)} `, h('small', {}, n)));
+    tabs.append(h('button', { class: 'tab', role: 'tab', 'aria-selected': String(activeCat === id), onclick: () => { activeCat = id; renderTabs(); renderGrid(); } }, h('span', { html: svgIcon(CAT_ICONS[id] || 'file', 18) }), tr(label), h('small', {}, n)));
   });
 }
+function cardEl(t) {
+  const on = getFavs().includes(t.id);
+  const fav = h('button', { class: 'fav' + (on ? ' on' : ''), type: 'button', title: tr('Favorites'), 'aria-label': tr('Favorites'), 'aria-pressed': String(on), html: svgIcon('star', 16), onclick: e => { e.preventDefault(); e.stopPropagation(); toggleFav(t.id); renderGrid(); } });
+  return h('div', { class: 'card', style: `--cc:${CAT_COLOR[t.cat]}` }, h('a', { class: 'card-link', href: '#/' + t.id },
+    h('div', { class: 'ico', html: toolIcon(t, 22) }), h('div', { class: 'card-body' }, h('h3', {}, t.name, t.badge && h('span', { class: 'badge' }, t.badge)), h('p', {}, t.desc))), fav);
+}
 function renderGrid() {
-  const q = $('#q').value.trim().toLowerCase(), grid = $('#grid'); grid.replaceChildren();
-  const list = TOOLS.filter(t => (activeCat === 'all' || t.cat === activeCat) &&
-    (!q || (t.name + ' ' + t.desc + ' ' + t.id + ' ' + (KEYWORDS[t.id] || '')).toLowerCase().includes(q)));
-  list.forEach(t => grid.append(h('a', { class: 'card', href: '#/' + t.id, style: `--cc:${CAT_COLOR[t.cat]}` },
-    t.badge && h('span', { class: 'badge' }, t.badge), h('div', { class: 'ico' }, t.icon), h('h3', {}, t.name), h('p', {}, t.desc))));
-  $('#empty').hidden = list.length > 0;
+  const q = $('#q').value.trim().toLowerCase(), grid = $('#grid'), feat = $('#featured'); grid.replaceChildren(); feat.replaceChildren();
+  const list = TOOLS.filter(t => (activeCat === 'all' || t.cat === activeCat) && toolMatches(t, q));
+  if (activeCat === 'all' && !q) {
+    const sec = (title, tools) => { if (tools.length) feat.append(h('div', { class: 'sec' }, h('div', { class: 'sec-head' }, h('h2', {}, tr(title))), h('div', { class: 'grid' }, ...tools.map(cardEl)))); };
+    sec('Favorites', getFavs().map(toolById).filter(Boolean)); sec('Recently used', lsGet('osp-recent').map(toolById).filter(Boolean).slice(0, 6)); sec('Popular tools', POPULAR.map(toolById).filter(Boolean));
+  }
+  list.forEach(t => grid.append(cardEl(t)));
+  $('#grid-title').textContent = q ? `${tr('Results for')} “${$('#q').value.trim()}”` : tr((CATS.find(c => c[0] === activeCat) || [0, 'All tools'])[1]);
+  $('#grid-count').textContent = `${list.length} ${tr('tools')}`; $('#empty').hidden = list.length > 0;
+}
+function renderExtras() {
+  $('#chips').replaceChildren(...['merge', 'compress', 'pdf-to-word', 'sign', 'doc-scanner', 'ocr', 'ai-assistant'].map(toolById).filter(Boolean).map(t => h('a', { class: 'chip', href: '#/' + t.id, html: toolIcon(t, 15) + '<span>' + esc(t.name) + '</span>' })));
+  const T = [['shield', '100% private', 'All processing happens locally with WebAssembly and JavaScript. Nothing is ever sent to a server.'], ['check', 'No limits', 'No file-size caps, no daily quotas, no watermarks, no account, no ads.'], ['clock', 'Fast & offline-friendly', 'No upload or download wait. Once loaded, most tools keep working without a connection.'], ['code', 'Open source', 'MIT licensed. Read the code, fork it, self-host it on GitHub Pages in a minute.']];
+  $('#trust').replaceChildren(...T.map(([ic, a, b]) => h('div', {}, h('div', { html: svgIcon(ic, 22) }), h('h3', {}, tr(a)), h('p', {}, tr(b)))));
 }
 $('#q').addEventListener('input', () => { if ($('#q').value && activeCat !== 'all') { activeCat = 'all'; renderTabs(); } renderGrid(); });
-document.addEventListener('keydown', e => { if (e.key === '/' && !/input|textarea|select/i.test(e.target.tagName)) { e.preventDefault(); location.hash = '#/'; $('#q').focus(); } });
+document.addEventListener('keydown', e => { if (e.key === '/' && !/input|textarea|select/i.test(e.target.tagName)) { e.preventDefault(); openPalette(); } });
 
 /* ---------- tool page ---------- */
 let tool = null, ctx = null, chain = null;   // chain = files handed over from another tool's result
@@ -71,8 +93,11 @@ function openTool(t) {
     setOpt(k, v) { ctx.opts[k] = v; const inp = $(`[data-key="${k}"]`, el.opts); if (inp) { if (inp.type === 'checkbox') inp.checked = !!v; else inp.value = v; } },
     setNote(m) { ctx.note = m; } };
   document.title = `${t.name} — Open Source PDF`;
-  $('#t-title').textContent = t.name; $('#t-desc').textContent = t.desc;
-  const ic = $('#t-icon'); ic.textContent = t.icon; ic.style.setProperty('--cc', CAT_COLOR[t.cat]);
+  $('#t-title').textContent = t.name; $('#t-desc').textContent = t.desc; $('#t-crumb').textContent = t.name; $('#t-cat').textContent = tr((CATS.find(c => c[0] === t.cat) || [0, ''])[1]);
+  const ic = $('#t-icon'); ic.innerHTML = toolIcon(t, 28); ic.style.setProperty('--cc', CAT_COLOR[t.cat]); $('#drop-ico').innerHTML = svgIcon('upload', 26);
+  const rec = lsGet('osp-recent').filter(x => x !== t.id); rec.unshift(t.id); lsSet('osp-recent', rec.slice(0, 8));
+  const favBtn = $('#fav-btn'); const paintFav = () => { const on = getFavs().includes(t.id); favBtn.classList.toggle('on', on); favBtn.innerHTML = svgIcon('star', 18); favBtn.title = tr('Favorites'); favBtn.setAttribute('aria-pressed', String(on)); };
+  favBtn.onclick = () => { toggleFav(t.id); paintFav(); }; paintFav();
   el.input.multiple = !!t.multiple || !!isBatch(t); el.input.accept = t.accept || ''; if (t.capture) el.input.setAttribute('capture', 'environment'); else el.input.removeAttribute('capture');
   $('#drop-title').textContent = tr(t.multiple || isBatch(t) ? 'Drop files here' : 'Drop a file here');
   $('#drop-hint').textContent = t.hint || (t.multiple ? 'You can select several files' : isBatch(t) ? 'Tip: add several files to process them all in one go (batch mode)' : '');
@@ -97,7 +122,7 @@ function showError(e) { console.error(e); el.error.textContent = '⚠ ' + (e?.me
 
 /* fields */
 function renderFields(t) {
-  el.opts.replaceChildren(); ctx.opts = {};
+  el.opts.replaceChildren(); el.opts.dataset.title = tr('Options'); ctx.opts = {};
   const rows = [];
   const saved = loadSaved(t.id);
   t.fields.forEach(f => {
@@ -276,6 +301,33 @@ function comparePanel(r) {
     h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px' }, h('div', {}, h('div', { class: 'sub' }, `Original · ${fmtSize(r.compareTo)}`), A), h('div', {}, h('div', { class: 'sub' }, `Result · ${fmtSize(r.blob.size)}`), B)));
 }
 
+/* ---------- command palette (Ctrl/Cmd + K or /) ---------- */
+let palSel = 0, palItems = [];
+function paintPalette() {
+  const q = $('#pal-q').value.trim().toLowerCase(), list = $('#pal-list');
+  palItems = (q ? TOOLS.filter(t => toolMatches(t, q)) : [...lsGet('osp-recent').map(toolById).filter(Boolean), ...POPULAR.map(toolById).filter(Boolean)].filter((t, i, a) => a.indexOf(t) === i)).slice(0, 12); palSel = 0;
+  list.replaceChildren(...palItems.map((t, i) => h('li', {}, h('a', { href: '#/' + t.id, 'aria-selected': String(i === 0), onclick: closePalette }, h('div', { class: 'ico', style: `--cc:${CAT_COLOR[t.cat]}`, html: toolIcon(t, 17) }), h('div', {}, h('b', {}, t.name), h('small', {}, t.desc))))));
+  if (!palItems.length) list.append(h('li', { class: 'empty', style: 'padding:24px' }, tr('No tool matches that search. Try another word.')));
+}
+function openPalette() { $('#pal').hidden = false; $('#pal-q').value = ''; paintPalette(); $('#pal-q').focus(); }
+function closePalette() { $('#pal').hidden = true; }
+$('#cmd').addEventListener('click', openPalette); $('#pal').addEventListener('click', e => { if (e.target.id === 'pal') closePalette(); }); $('#pal-q').addEventListener('input', paintPalette);
+$('#pal-q').addEventListener('keydown', e => {
+  const links = $$('#pal-list a'); if (e.key === 'Escape') return closePalette();
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); palSel = (palSel + (e.key === 'ArrowDown' ? 1 : -1) + links.length) % Math.max(1, links.length); links.forEach((a, i) => a.setAttribute('aria-selected', String(i === palSel))); links[palSel]?.scrollIntoView({ block: 'nearest' }); }
+  if (e.key === 'Enter' && links[palSel]) { location.hash = links[palSel].getAttribute('href'); closePalette(); }
+});
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('#pal').hidden ? openPalette() : closePalette(); } if (e.key === 'Escape' && !$('#pal').hidden) closePalette(); });
+
+/* strip decorative emoji from buttons so the interface stays clean and consistent */
+const EMOJI_LEAD = /^[\p{Extended_Pictographic}\u2B07\u279C\uFE0F\u200D\s]+/u;
+function stripEmoji(root) {
+  if (root.nodeType !== 1) return;
+  const els = root.matches?.('.btn,.mini,.seg button,summary,.tab,.chip,h3,.pill') ? [root] : []; els.push(...root.querySelectorAll('.btn,.mini,.seg button,summary,.chip,h3,.pill'));
+  for (const e of els) { const n = [...e.childNodes].find(c => c.nodeType === 3 && c.nodeValue.trim()); if (n && EMOJI_LEAD.test(n.nodeValue) && n.nodeValue.replace(EMOJI_LEAD, '').trim()) n.nodeValue = n.nodeValue.replace(EMOJI_LEAD, ''); }
+}
+new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(stripEmoji))).observe(document.body, { childList: true, subtree: true });
+
 /* ---------- router ---------- */
 function route() {
   const hash = location.hash.replace(/^#\/?/, ''), views = { home: $('#view-home'), tool: $('#view-tool'), about: $('#view-about') };
@@ -287,7 +339,7 @@ function route() {
   views.tool.hidden = false; openTool(t);
 }
 window.addEventListener('hashchange', route);
-applyI18n(); renderTabs(); renderGrid(); route();
+applyI18n(); renderTabs(); renderGrid(); renderExtras(); route();
 /* offline support: cache the app shell and the CDN libraries after first use */
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   navigator.serviceWorker.register('sw.js').catch(() => { /* offline mode unavailable */ });

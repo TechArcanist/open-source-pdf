@@ -59,26 +59,43 @@ function scanFilter(c, f, o = {}) {
 }
 const SCAN_SHAPES = [['auto', 'Keep detected shape', 0], ['a4', 'A4 page', 210 / 297], ['letter', 'US Letter', 8.5 / 11], ['land', 'A4 landscape', 297 / 210], ['square', 'Square', 1], ['card', 'ID / business card', 85.6 / 54], ['photo', 'Photo 3:2', 3 / 2]];
 function renderScanPage(pg, maxDim) {
-  const ratio = SCAN_SHAPES.find(s => s[0] === pg.shape)?.[2] || 0, w = warpQuad(pg.src, pg.corners, maxDim, ratio); return scanFilter(w, pg.filter, { br: pg.br, co: pg.co, thr: pg.thr });
+  const ratio = SCAN_SHAPES.find(s => s[0] === pg.shape)?.[2] || 0, c = scanFilter(warpQuad(pg.src, pg.corners, maxDim, ratio), pg.filter, { br: pg.br, co: pg.co, thr: pg.thr });
+  if (pg.erase?.length) { const x = c.getContext('2d'); x.fillStyle = '#fff'; pg.erase.forEach(e => { x.beginPath(); x.arc(e.x * c.width, e.y * c.height, e.r * c.width, 0, 7); x.fill(); }); }   // "clean" brush: wipe marks, shadows, fingers
+  return c;
 }
+const SCAN_MODES = { doc: ['Document', { filter: 'magic', shape: 'auto' }], book: ['Book (splits 2 pages)', { filter: 'magic', shape: 'auto', split: true }], card: ['ID / business card', { filter: 'color', shape: 'card' }], board: ['Whiteboard', { filter: 'whiteboard', shape: 'auto' }], receipt: ['Receipt', { filter: 'receipt', shape: 'auto' }] };
 
 replaceTool(SA({
   id: 'doc-scanner', name: 'Document Scanner (Photo → PDF)', cat: 'to', icon: '📸', badge: 'Pro', noRun: false, cta: '📄 Create scan',
-  desc: 'Adobe-Scan-style: snap or add photos, auto-detect the page edges, fine-tune the crop, pick a filter (magic colour, B&W, whiteboard, receipt…), adjust brightness and export a clean, printable PDF or JPGs — optionally searchable.',
+  desc: 'A full phone-scanner workflow: snap or add photos (auto-capture, book, ID-card, whiteboard and receipt modes), auto-detect page edges, fine-tune the crop, pick a filter, erase marks, copy the text and export a clean printable PDF or JPGs — optionally searchable.',
   async ui(ctx, root) {
-    const S = ctx.state; S.pages = []; S.i = 0; S.tab = 'crop'; S.x = { fmt: 'pdf', size: 'a4', margin: 0, q: 0.85, ocr: false, lang: 'eng' };
+    const S = ctx.state; S.pages = []; S.i = 0; S.tab = 'crop'; S.mode = 'doc'; S.x = { fmt: 'pdf', size: 'a4', margin: 0, q: 0.85, ocr: false, lang: 'eng', cardPair: true };
     const MAXSRC = 3000, strip = h('div', { style: 'display:flex;gap:8px;overflow-x:auto;padding:4px 0' }), stage = h('div'), tabsEl = h('div', { class: 'seg' }), cam = h('div', { hidden: true });
     async function addSource(srcEl) {
       const k = Math.min(1, MAXSRC / Math.max(srcEl.width || srcEl.videoWidth, srcEl.height || srcEl.videoHeight)), c = document.createElement('canvas'); c.width = Math.round((srcEl.width || srcEl.videoWidth) * k); c.height = Math.round((srcEl.height || srcEl.videoHeight) * k); c.getContext('2d').drawImage(srcEl, 0, 0, c.width, c.height);
       const q = detectQuad(c), m = .05, def = [[c.width * m, c.height * m], [c.width * (1 - m), c.height * m], [c.width * (1 - m), c.height * (1 - m)], [c.width * m, c.height * (1 - m)]];
-      S.pages.push({ src: c, corners: q || def, auto: !!q, filter: 'magic', br: 0, co: 0, thr: 168, shape: 'auto' }); S.i = S.pages.length - 1;
+      const md = SCAN_MODES[S.mode][1], base = { src: c, auto: !!q, filter: md.filter, br: 0, co: 0, thr: 168, shape: md.shape, erase: [] }, [TL, TR, BR, BL] = q || def;
+      if (md.split) { const mT = [(TL[0] + TR[0]) / 2, (TL[1] + TR[1]) / 2], mB = [(BL[0] + BR[0]) / 2, (BL[1] + BR[1]) / 2]; S.pages.push({ ...base, corners: [TL, mT, mB, BL] }, { ...base, corners: [mT, TR, BR, mB], erase: [] }); }   // book mode: one photo of an open book → two pages
+      else S.pages.push({ ...base, corners: [TL, TR, BR, BL] });
+      S.i = S.pages.length - 1;
     }
     const file = h('input', { type: 'file', accept: 'image/*', multiple: true, capture: null, hidden: true, onchange: async e => { for (const f of e.target.files) await addSource(await loadImageAny(f)); e.target.value = ''; refresh(); } });
     /* camera */
-    let stream = null; const video = h('video', { class: 'cam', playsinline: true, muted: true });
-    const stopCam = () => { stream?.getTracks().forEach(t => t.stop()); stream = null; cam.hidden = true; }; window.addEventListener('hashchange', stopCam, { once: true });
-    cam.append(video, bar(h('button', { type: 'button', class: 'btn primary', onclick: async () => { await addSource(video); refresh(); toast(`Page ${S.pages.length} captured`); } }, '📸 Capture page'), pill('Done', () => { stopCam(); refresh(); })));
-    const camBtn = h('button', { type: 'button', class: 'btn', onclick: async () => { try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 2560 } } }); video.srcObject = stream; await video.play(); cam.hidden = false; } catch { toast('Camera not available or permission denied.'); } } }, '📷 Use camera');
+    let stream = null, loop = 0, steady = 0, last = null, cooldown = 0, armed = true, shot = null, miss = 0; const video = h('video', { class: 'cam', playsinline: true, muted: true }), ovc = h('canvas', { style: 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none' }), autoCb = h('input', { type: 'checkbox', checked: true });
+    const stopCam = () => { clearTimeout(loop); stream?.getTracks().forEach(t => t.stop()); stream = null; cam.hidden = true; }; window.addEventListener('hashchange', stopCam, { once: true });
+    const capture = async () => { await addSource(video); refresh(); toast(`${S.pages.length} page${S.pages.length > 1 ? 's' : ''} captured`); const x = ovc.getContext('2d'); x.fillStyle = 'rgba(255,255,255,.7)'; x.fillRect(0, 0, ovc.width, ovc.height); };
+    function tickCam() {   // live edge outline; fires the shutter by itself once the page has been held steady (auto-capture)
+      if (!stream) return;
+      try { const vw = video.videoWidth, vh = video.videoHeight; if (vw) { ovc.width = vw; ovc.height = vh; const k = 320 / Math.max(vw, vh), sm = document.createElement('canvas'); sm.width = Math.round(vw * k); sm.height = Math.round(vh * k); sm.getContext('2d').drawImage(video, 0, 0, sm.width, sm.height); const q = detectQuad(sm), x = ovc.getContext('2d'); x.clearRect(0, 0, vw, vh);
+        if (q) { const pts = q.map(p => [p[0] / k, p[1] / k]); x.strokeStyle = steady >= 3 ? '#22c55e' : '#22d3ee'; x.lineWidth = Math.max(3, vw / 180); x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.closePath(); x.stroke();
+          if (last) { const d = pts.reduce((a, p, i) => a + Math.hypot(p[0] - last[i][0], p[1] - last[i][1]), 0) / 4; steady = d < Math.max(vw, vh) * .012 ? steady + 1 : 0; } last = pts;
+          if (shot && !armed) { const mv = pts.reduce((a, p, i) => a + Math.hypot(p[0] - shot[i][0], p[1] - shot[i][1]), 0) / 4; if (mv > Math.max(vw, vh) * .08) armed = true; }   // wait for a NEW page before shooting again
+          miss = 0; if (autoCb.checked && armed && steady >= 6 && Date.now() > cooldown) { cooldown = Date.now() + 1500; steady = 0; armed = false; shot = pts; capture(); } } else { last = null; steady = 0; if (++miss > 4) armed = true; } } } catch { /* keep looping */ }
+      loop = setTimeout(tickCam, 250);
+    }
+    cam.append(h('div', { style: 'position:relative;max-width:560px' }, video, ovc), bar(h('button', { type: 'button', class: 'btn primary', onclick: capture }, '📸 Capture page'), h('label', { class: 'check' }, autoCb, 'Auto-capture when the page is steady'), pill('Done', () => { stopCam(); refresh(); })));
+    const camBtn = h('button', { type: 'button', class: 'btn', onclick: async () => { try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 2560 } } }); video.srcObject = stream; await video.play(); cam.hidden = false; steady = 0; last = null; tickCam(); } catch { toast('Camera not available or permission denied.'); } } }, '📷 Use camera');
+    const modeSel = h('select', { style: 'width:auto', title: 'Scan mode', onchange: e => { S.mode = e.target.value; } }, ...Object.entries(SCAN_MODES).map(([k, v]) => h('option', { value: k }, v[0])));
     const thumb = (pg, big) => { const c = document.createElement('canvas'), k = (big ? 160 : 90) / Math.max(pg.src.width, pg.src.height); c.width = Math.round(pg.src.width * k); c.height = Math.round(pg.src.height * k); c.getContext('2d').drawImage(pg.src, 0, 0, c.width, c.height); return c; };
     const drawStrip = () => strip.replaceChildren(...S.pages.map((pg, i) => { const t = thumb(pg), box = h('div', { style: `flex:none;text-align:center;border:2px solid ${i === S.i ? 'var(--accent)' : 'var(--line)'};border-radius:10px;padding:4px;background:var(--surface)` }, h('div', { style: 'cursor:pointer', onclick: () => { S.i = i; refresh(); } }, t), h('div', { class: 'pgb' }, h('button', { type: 'button', class: 'mini', title: 'Move left', onclick: () => mv(i, -1) }, '◀'), h('span', { class: 'sub', style: 'align-self:center' }, i + 1), h('button', { type: 'button', class: 'mini', title: 'Move right', onclick: () => mv(i, 1) }, '▶'), h('button', { type: 'button', class: 'mini', title: 'Delete page', onclick: () => { S.pages.splice(i, 1); S.i = Math.max(0, Math.min(S.i, S.pages.length - 1)); refresh(); } }, '🗑'))); t.style.cssText = 'max-height:100px;display:block;margin:auto;background:#fff'; return box; }));
     const mv = (i, d) => { const j = i + d; if (j < 0 || j >= S.pages.length) return; [S.pages[i], S.pages[j]] = [S.pages[j], S.pages[i]]; if (S.i === i) S.i = j; else if (S.i === j) S.i = i; refresh(); };
@@ -100,6 +117,14 @@ replaceTool(SA({
     const prev = h('canvas', { style: 'max-width:100%;border:1px solid var(--line);border-radius:8px;background:#fff' }), chips = h('div', { style: 'display:flex;gap:8px;overflow-x:auto;padding:4px 0' }); let rt = 0;
     const brIn = h('input', { type: 'range', min: -50, max: 50, value: 0, oninput: e => { S.pages[S.i].br = +e.target.value; schedule(); } }), coIn = h('input', { type: 'range', min: -50, max: 60, value: 0, oninput: e => { S.pages[S.i].co = +e.target.value; schedule(); } }), thIn = h('input', { type: 'range', min: 90, max: 230, value: 168, oninput: e => { S.pages[S.i].thr = +e.target.value; schedule(); } });
     const schedule = () => { clearTimeout(rt); rt = setTimeout(drawFilter, 120); };
+    /* eraser ("clean") brush + text extraction */
+    let eraseOn = false, painting = false, eraseR = .025, stroke = 0; const eraseBtn = pill('🧽 Erase marks', () => { eraseOn = !eraseOn; eraseBtn.classList.toggle('on', eraseOn); prev.style.cursor = eraseOn ? 'crosshair' : 'default'; });
+    const erSize = h('input', { type: 'range', min: 8, max: 70, value: 25, style: 'width:120px', title: 'Brush size', oninput: e => { eraseR = e.target.value / 1000; } });
+    const addErase = e => { const r = prev.getBoundingClientRect(), pg = S.pages[S.i]; (pg.erase ??= []).push({ x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, r: eraseR, s: stroke }); schedule(); };
+    prev.addEventListener('pointerdown', e => { if (!eraseOn) return; painting = true; stroke++; prev.setPointerCapture(e.pointerId); addErase(e); }); prev.addEventListener('pointermove', e => { if (painting) addErase(e); }); prev.addEventListener('pointerup', () => { painting = false; }); prev.addEventListener('pointercancel', () => { painting = false; });
+    prev.style.touchAction = 'none';
+    const ocrOut = h('textarea', { readonly: true, style: 'min-height:120px', placeholder: 'Recognised text appears here' }), ocrWrap = h('div', { hidden: true }, ocrOut, bar(copyBtn(() => ocrOut.value)));
+    const ocrPage = async () => { const pg = S.pages[S.i]; toast('Reading text… the first run downloads language data'); try { const T = await lib('tesseract'), w = await T.createWorker(S.x.lang); const { data } = await w.recognize(renderScanPage(pg, 1800)); await w.terminate(); ocrOut.value = data.text.trim() || '(no text found)'; ocrWrap.hidden = false; } catch (e) { toast('OCR failed: ' + e.message); } };
     function drawFilter() {
       const pg = S.pages[S.i], c = renderScanPage(pg, 900); prev.width = c.width; prev.height = c.height; prev.getContext('2d').drawImage(c, 0, 0);
       const base = warpQuad(pg.src, pg.corners, 150, SCAN_SHAPES.find(s => s[0] === pg.shape)?.[2] || 0);
@@ -110,23 +135,34 @@ replaceTool(SA({
       drawStrip(); [...tabsEl.children].forEach(b => b.setAttribute('aria-pressed', String(b.dataset.t === S.tab)));
       if (!S.pages.length) { stage.replaceChildren(h('p', { class: 'help' }, 'Add photos or use the camera to begin. Each page gets automatic edge detection, then you can refine it.')); return; } sync();
       if (S.tab === 'crop') { stage.replaceChildren(h('p', { class: 'help' }, S.pages[S.i].auto ? '✔ Page edges detected automatically — drag any cyan corner to fine-tune.' : 'Drag the four cyan corners onto the page edges.'), bar(pill('✨ Auto-detect edges', auto), pill('⛶ Full image', full), pill('⟲ Rotate left', () => rotate(-1)), pill('⟳ Rotate right', () => rotate(1)), shapeSel), view); drawCrop(); }
-      else { stage.replaceChildren(prev, h('p', { class: 'help' }, 'Choose a filter:'), chips, h('div', { class: 'row2' }, ctl('Brightness', brIn), ctl('Contrast', coIn), ctl('B&W / Receipt threshold', thIn)), bar(pill('Apply this look to every page', () => { const p = S.pages[S.i]; S.pages.forEach(o => { o.filter = p.filter; o.br = p.br; o.co = p.co; o.thr = p.thr; }); toast('Applied to all pages'); }))); drawFilter(); }
+      else { stage.replaceChildren(prev, h('p', { class: 'help' }, 'Choose a filter:'), chips, h('div', { class: 'row2' }, ctl('Brightness', brIn), ctl('Contrast', coIn), ctl('B&W / Receipt threshold', thIn)), bar(pill('Apply this look to every page', () => { const p = S.pages[S.i]; S.pages.forEach(o => { o.filter = p.filter; o.br = p.br; o.co = p.co; o.thr = p.thr; }); toast('Applied to all pages'); }), eraseBtn, h('span', { class: 'sub' }, 'Brush'), erSize, pill('Undo erase', () => { const e = S.pages[S.i].erase; if (e?.length) { const id = e[e.length - 1].s; while (e.length && e[e.length - 1].s === id) e.pop(); } drawFilter(); }), pill('Clear erase', () => { S.pages[S.i].erase = []; drawFilter(); }), pill('Extract text (OCR)', ocrPage)), ocrWrap); drawFilter(); }
     }
     const opt = (label, el) => ctl(label, el);
     const exp = h('div', { class: 'row2' }, opt('Export', h('select', { onchange: e => { S.x.fmt = e.target.value; } }, ...[['pdf', 'PDF'], ['jpg', 'JPG images'], ['both', 'PDF + JPG images']].map(([v, l]) => h('option', { value: v }, l)))),
       opt('Page size', h('select', { onchange: e => { S.x.size = e.target.value; } }, ...[['a4', 'A4'], ['letter', 'US Letter'], ['auto', 'Match the scan']].map(([v, l]) => h('option', { value: v }, l)))),
       opt('Margin (mm)', h('input', { type: 'number', value: 0, min: 0, max: 30, oninput: e => { S.x.margin = +e.target.value || 0; } })), opt('Quality', h('select', { onchange: e => { S.x.q = +e.target.value; } }, ...[[.7, 'Small file'], [.85, 'Balanced'], [.95, 'Best']].map(([v, l]) => h('option', { value: v, selected: v === .85 }, l)))),
+      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: true, onchange: e => { S.x.cardPair = e.target.checked; } }), 'ID / card pages: front and back on one sheet'),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', onchange: e => { S.x.ocr = e.target.checked; } }), 'Make text searchable (OCR)'), opt('OCR language', h('select', { onchange: e => { S.x.lang = e.target.value; } }, ...[['eng', 'English'], ['spa', 'Spanish'], ['fra', 'French'], ['deu', 'German'], ['ita', 'Italian'], ['por', 'Portuguese']].map(([v, l]) => h('option', { value: v }, l)))));
-    root.replaceChildren(h('div', { class: 'qr-form' }, bar(camBtn, h('button', { type: 'button', class: 'btn', onclick: () => file.click() }, '🖼 Add photos'), file), cam, strip, tabsEl, stage, h('details', { open: true }, h('summary', { style: 'cursor:pointer;font-weight:600;margin:6px 0 10px' }, '📦 Export options'), exp))); refresh();
+    root.replaceChildren(h('div', { class: 'qr-form' }, bar(h('span', { class: 'sub' }, 'Mode'), modeSel, camBtn, h('button', { type: 'button', class: 'btn', onclick: () => file.click() }, '🖼 Add photos'), file), cam, strip, tabsEl, stage, h('details', { open: true }, h('summary', { style: 'cursor:pointer;font-weight:600;margin:6px 0 10px' }, '📦 Export options'), exp))); refresh();
   },
   async run({ state: S, progress, ...ctx }) {
     if (!S.pages.length) throw new Error('Add at least one photo or capture a page first.');
     await lib('pdflib'); const x = S.x, out = [], pdf = await PDFLib.PDFDocument.create(), m = x.margin * MM;
+    const imgs = [];
     for (let n = 0; n < S.pages.length; n++) {
-      const cv = renderScanPage(S.pages[n], 2600), jb = await canvasBlob(cv, 'image/jpeg', x.q);
+      const cv = renderScanPage(S.pages[n], 2600), jb = await canvasBlob(cv, 'image/jpeg', x.q); imgs.push({ cv, jb });
       if (x.fmt !== 'pdf') out.push({ name: `scan-${String(n + 1).padStart(2, '0')}.jpg`, blob: jb });
-      if (x.fmt !== 'jpg') { const im = await pdf.embedJpg(await blobBytes(jb)); let [W, H] = x.size === 'auto' ? [595.28, 595.28 * cv.height / cv.width] : PAGE_SIZES[x.size]; if (x.size !== 'auto' && cv.width > cv.height) [W, H] = [H, W]; const s = Math.min((W - 2 * m) / cv.width, (H - 2 * m) / cv.height), w = cv.width * s, hh = cv.height * s; pdf.addPage([W, H]).drawImage(im, { x: (W - w) / 2, y: (H - hh) / 2, width: w, height: hh }); }
-      progress((n + 1) / S.pages.length * (x.ocr ? .5 : 1), `Processing page ${n + 1} of ${S.pages.length}`);
+      progress((n + 1) / S.pages.length * (x.ocr ? .4 : .8), `Processing page ${n + 1} of ${S.pages.length}`);
+    }
+    if (x.fmt !== 'jpg') {
+      for (let n = 0; n < imgs.length; n++) {
+        const { cv, jb } = imgs[n], im = await pdf.embedJpg(await blobBytes(jb)), isCard = S.pages[n].shape === 'card';
+        if (x.cardPair && isCard && imgs[n + 1] && S.pages[n + 1].shape === 'card') {   // ID / card: front + back stacked on one sheet
+          const [W, H] = PAGE_SIZES[x.size === 'letter' ? 'letter' : 'a4'], pg = pdf.addPage([W, H]), im2 = await pdf.embedJpg(await blobBytes(imgs[n + 1].jb)), cw = 255, f = (c, i, y) => pg.drawImage(i, { x: (W - cw) / 2, y, width: cw, height: cw * c.height / c.width });
+          f(cv, im, H * .56); f(imgs[n + 1].cv, im2, H * .56 - cw * imgs[n + 1].cv.height / imgs[n + 1].cv.width - 36); n++; continue;
+        }
+        let [W, H] = x.size === 'auto' ? [595.28, 595.28 * cv.height / cv.width] : PAGE_SIZES[x.size]; if (x.size !== 'auto' && cv.width > cv.height) [W, H] = [H, W]; const s = Math.min((W - 2 * m) / cv.width, (H - 2 * m) / cv.height), w = cv.width * s, hh = cv.height * s; pdf.addPage([W, H]).drawImage(im, { x: (W - w) / 2, y: (H - hh) / 2, width: w, height: hh });
+      }
     }
     if (x.fmt !== 'jpg') {
       let blob = pdfBlob(await pdf.save());
