@@ -5,9 +5,9 @@
 
 const CATS = [
   ['all', 'All tools'], ['organize', 'Organize'], ['optimize', 'Optimize'],
-  ['to', 'Convert to PDF'], ['from', 'Convert from PDF'], ['edit', 'Edit & Annotate'], ['security', 'Security'],
+  ['to', 'Convert to PDF'], ['from', 'Convert from PDF'], ['edit', 'Edit & Annotate'], ['analyze', 'Analyze & Extract'], ['security', 'Security'],
 ];
-const CAT_COLOR = { organize: 'var(--c-organize)', optimize: 'var(--c-optimize)', to: 'var(--c-to)', from: 'var(--c-from)', edit: 'var(--c-edit)', security: 'var(--c-security)' };
+const CAT_COLOR = { analyze: '#0d9488', organize: 'var(--c-organize)', optimize: 'var(--c-optimize)', to: 'var(--c-to)', from: 'var(--c-from)', edit: 'var(--c-edit)', security: 'var(--c-security)' };
 
 /* ---------- shared utilities ---------- */
 const hexRgb = hex => { const n = parseInt(hex.slice(1), 16); return PDFLib.rgb((n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255); };
@@ -32,7 +32,7 @@ const FONTS = [['Helvetica', 'Helvetica (sans)'], ['TimesRoman', 'Times (serif)'
 async function pdfPageCount(item) { try { return (await loadDoc(item)).getPageCount(); } catch { return null; } }
 
 /* re-render a PDF through pdf.js into a fresh image-based PDF (compress / grayscale / unlock / repair fallback) */
-async function rebuildRaster(item, { scale = 1.5, quality = 0.7, gray = false, invisibleText = false, progress, password } = {}) {
+async function rebuildRaster(item, { scale = 1.5, quality = 0.7, gray = false, invisibleText = false, progress, password, process } = {}) {
   await lib('pdflib');
   const doc = await openPdfjs(item, password);
   const out = await PDFLib.PDFDocument.create();
@@ -41,6 +41,7 @@ async function rebuildRaster(item, { scale = 1.5, quality = 0.7, gray = false, i
     const page = await doc.getPage(i);
     const vp1 = page.getViewport({ scale: 1 });
     const c = await renderPage(doc, i, scale);
+    if (process) process(c);
     if (gray) {
       const x = c.getContext('2d'), d = x.getImageData(0, 0, c.width, c.height), p = d.data;
       for (let k = 0; k < p.length; k += 4) { const g = p[k] * 0.299 + p[k + 1] * 0.587 + p[k + 2] * 0.114; p[k] = p[k + 1] = p[k + 2] = g; }
@@ -373,12 +374,21 @@ const TOOLS = [
   id: 'compress', name: 'Compress PDF', cat: 'optimize', icon: '🗜️', accept: '.pdf,application/pdf',
   desc: 'Make PDFs smaller. “Light” keeps text and quality; “Strong” re-renders pages as images for the biggest savings.',
   fields: [
-    { key: 'level', label: 'Compression level', type: 'select', default: 'light', options: [['light', 'Light — lossless, keeps text selectable'], ['medium', 'Medium — images, good quality (~110 DPI)'], ['strong', 'Strong — images, smallest file (~72 DPI)']] },
+    { key: 'level', label: 'Compression level', type: 'select', default: 'light', options: [['light', 'Light — lossless, keeps text selectable'], ['medium', 'Medium — images, good quality (~110 DPI)'], ['strong', 'Strong — images, smallest file (~72 DPI)'], ['target', 'Target size — shrink until under a size limit']] },
+    { key: 'targetMb', label: 'Target size (MB)', type: 'number', default: 1, min: 0.05, step: 0.05, help: 'Great for email and upload limits. Pages become images.', showIf: o => o.level === 'target' },
   ],
-  async run({ files, opts, progress }) {
+  async run({ files, opts, progress, ...ctx }) {
     const f = files[0];
     let blob;
-    if (opts.level === 'light') {
+    if (opts.level === 'target') {
+      const limit = opts.targetMb * 1048576;
+      const steps = [[1.5, .72], [1.25, .6], [1, .5], [.85, .42], [.7, .34], [.55, .28]];
+      for (let i = 0; i < steps.length; i++) {
+        blob = await rebuildRaster(f, { scale: steps[i][0], quality: steps[i][1], progress: (p, m) => progress((i + p) / steps.length, `Attempt ${i + 1}/${steps.length} · ${m || ''}`) });
+        if (blob.size <= limit) break;
+      }
+      if (blob.size > limit) ctx.setNote(`Could not reach ${opts.targetMb} MB — this is the smallest result (${fmtSize(blob.size)}).`);
+    } else if (opts.level === 'light') {
       const doc = await loadDoc(f);
       ['Title', 'Author', 'Subject', 'Keywords', 'Creator', 'Producer'].forEach(k => doc['set' + k](k === 'Keywords' ? [] : ''));
       blob = pdfBlob(await doc.save({ useObjectStreams: true, addDefaultPage: false }));
@@ -471,7 +481,7 @@ const TOOLS = [
   },
 },
 {
-  id: 'metadata', name: 'Edit PDF Metadata', cat: 'optimize', icon: '🏷️', accept: '.pdf,application/pdf',
+  id: 'metadata', name: 'Edit PDF Metadata', cat: 'optimize', icon: '🏷️', batch: false, accept: '.pdf,application/pdf',
   desc: 'View and change title, author, subject and keywords — or strip them all for privacy.',
   fields: [
     { key: 'title', label: 'Title', type: 'text', default: '' }, { key: 'author', label: 'Author', type: 'text', default: '' },
@@ -495,7 +505,7 @@ const TOOLS = [
 
 /* ------------------------------ TO PDF ------------------------------ */
 {
-  id: 'images-to-pdf', name: 'Image to PDF', cat: 'to', icon: '🖼️', multiple: true, accept: 'image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.avif', reorder: true,
+  id: 'images-to-pdf', name: 'Image to PDF', cat: 'to', icon: '🖼️', multiple: true, accept: 'image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.avif,.svg', reorder: true,
   desc: 'Turn JPG, PNG, WebP, GIF, BMP or AVIF images into a single PDF.', hint: 'Add one or more images',
   fields: [
     { key: 'size', label: 'Page size', type: 'select', default: 'a4', options: [['fit', 'Same as image'], ['a4', 'A4'], ['letter', 'Letter'], ['legal', 'Legal'], ['a5', 'A5']] },

@@ -3,16 +3,19 @@
 Free, private PDF tools that run **entirely in your browser** — no uploads, no sign-up, no limits, no watermarks.
 A static site (plain HTML/CSS/JS, no build step) that you can host on GitHub Pages.
 
-## Tools (39)
+## Tools (59)
 
 | Category | Tools |
 |---|---|
-| **Organize** | Merge · Split · Remove pages · Extract pages · Organize (drag & drop thumbnails, rotate, blank pages) · Rotate · Crop · Reverse · Resize page size · Multiple pages per sheet |
-| **Optimize** | Compress (light / medium / strong) · Repair · OCR (searchable PDF or text, 16 languages) · Grayscale · Flatten forms · Edit metadata |
-| **Convert to PDF** | Image → PDF · Scan → PDF (camera) · Text → PDF · Word → PDF · Excel/CSV → PDF · HTML → PDF · Markdown → PDF |
-| **Convert from PDF** | PDF → JPG · PNG · Text · Word (.docx) · Excel (.xlsx) · PowerPoint (.pptx) · HTML · Extract embedded images |
-| **Edit & Annotate** | Visual editor (text, highlight, whiteout, redact, draw, images, signature) · Sign · Page numbers · Header & footer · Watermark (text/image, tiled) · Permanent redaction by keyword |
-| **Security** | Protect (password + permissions) · Unlock |
+| **Organize** | Merge · Split · Split by file size · Remove / Extract pages · Remove blank pages · Organize (drag & drop thumbnails) · Rotate · Crop · Reverse · Resize · Multiple pages per sheet · Insert PDF into PDF · Alternate & Mix (front/back scans) · Split pages in half (book scans) · Make booklet · Add margins / note space |
+| **Optimize** | Compress (light / medium / strong / target size) · Repair · OCR (16 languages) · Grayscale · Scan cleanup & night mode · Flatten forms · Edit metadata |
+| **Convert to PDF** | Image (incl. SVG) · Scan (camera) · Text · Word · Excel/CSV · HTML · Markdown |
+| **Convert from PDF** | JPG · PNG · Text · Markdown · Word · Excel · PowerPoint · HTML · Extract images · Extract attachments |
+| **Edit & Annotate** | Visual editor · Fill PDF form · Sign · Page numbers · Bates numbering · Header & footer · Watermark · Stamps (APPROVED, DRAFT…) · QR code · Highlight text by keyword · Redact |
+| **Analyze & Extract** | Compare PDFs (text diff + visual overlay) · PDF info & inspector · Search in PDF · Offline summary & keywords |
+| **Security** | Protect · Unlock · Sanitize (strip metadata, JavaScript, attachments, comments) |
+
+Extras: **batch mode** (drop many files on any single-file tool), **installable & offline** (PWA — works without a connection after first use), light/dark theme, paste-to-upload, `/` to search.
 
 ## Deploy on GitHub Pages
 
@@ -50,6 +53,7 @@ python -m http.server 8080
 | [html2canvas](https://html2canvas.hertzen.com/) | HTML → image-based PDF |
 | [SheetJS](https://sheetjs.com/) | Excel / CSV read & write |
 | [PptxGenJS](https://gitbrent.github.io/PptxGenJS/) | PowerPoint export |
+| [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) | QR codes |
 
 Libraries are loaded lazily from the jsDelivr CDN the first time a tool needs them. To make the site fully self-hosted/offline, download those files into a `vendor/` folder and change the URLs in `js/core.js` (`LIBS`).
 
@@ -57,13 +61,15 @@ Libraries are loaded lazily from the jsDelivr CDN the first time a tool needs th
 index.html     page shell
 css/style.css  theme (light/dark)
 js/core.js     helpers: library loader, page ranges, PDF.js text extraction, HTML→PDF…
-js/tools.js    every tool is one object: { id, name, desc, cat, fields[], run(ctx) }
+js/tools.js    core tools — each is one object: { id, name, desc, cat, fields[], run(ctx) }
+js/tools2.js   advanced tools (compare, Bates, forms, QR, booklet, summarize…)
+sw.js          service worker (offline support)
 js/app.js      router, home grid, upload/options/results UI
 ```
 
 ### Add a tool
 
-Append an object to the `TOOLS` array in `js/tools.js`:
+Append an object to the `TOOLS` array in `js/tools.js` or `js/tools2.js`:
 
 ```js
 {

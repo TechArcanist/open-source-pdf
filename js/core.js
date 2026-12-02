@@ -26,6 +26,7 @@ const LIBS = {
   mammoth:   { url: CDN + 'mammoth@1.8.0/mammoth.browser.min.js', test: () => window.mammoth },
   html2canvas: { url: CDN + 'html2canvas@1.4.1/dist/html2canvas.min.js', test: () => window.html2canvas },
   xlsx:      { url: CDN + 'xlsx@0.18.5/dist/xlsx.full.min.js', test: () => window.XLSX },
+  qr:        { url: CDN + 'qrcode-generator@1.4.4/qrcode.js', test: () => window.qrcode },
   pptx:      { url: CDN + 'pptxgenjs@3.12.0/dist/pptxgen.bundle.js', test: () => window.PptxGenJS },
 };
 const _loading = {};

@@ -61,13 +61,15 @@ function openTool(t) {
   document.title = `${t.name} — Open Source PDF`;
   $('#t-title').textContent = t.name; $('#t-desc').textContent = t.desc;
   const ic = $('#t-icon'); ic.textContent = t.icon; ic.style.setProperty('--cc', CAT_COLOR[t.cat]);
-  el.input.multiple = !!t.multiple; el.input.accept = t.accept || ''; if (t.capture) el.input.setAttribute('capture', 'environment'); else el.input.removeAttribute('capture');
-  $('#drop-title').textContent = t.multiple ? 'Drop files here' : 'Drop a file here';
-  $('#drop-hint').textContent = t.hint || (t.multiple ? 'You can select several files' : '');
+  el.input.multiple = !!t.multiple || !!isBatch(t); el.input.accept = t.accept || ''; if (t.capture) el.input.setAttribute('capture', 'environment'); else el.input.removeAttribute('capture');
+  $('#drop-title').textContent = t.multiple || isBatch(t) ? 'Drop files here' : 'Drop a file here';
+  $('#drop-hint').textContent = t.hint || (t.multiple ? 'You can select several files' : isBatch(t) ? 'Tip: add several files to process them all in one go (batch mode)' : '');
   clearOutput(); renderFields(t); renderFiles(); updateVisibility();
   window.scrollTo({ top: 0 });
 }
 const minFiles = t => t.min ?? 1;
+/* batch mode: single-file tools accept many files and run once per file */
+const isBatch = t => !t.multiple && !t.custom && t.min === undefined && t.batch !== false && t.accept;
 function updateVisibility() {
   const ok = ctx.files.length >= minFiles(tool), has = ctx.files.length > 0;
   const showOpts = (ok || minFiles(tool) === 0) && (tool.fields.length > 0);
@@ -121,7 +123,7 @@ function addFiles(list) {
   if (!incoming.length) return;
   clearOutput();
   const items = incoming.map(f => new Item(f));
-  ctx.files = tool.multiple ? ctx.files.concat(items) : [items[0]];
+  ctx.files = tool.multiple || isBatch(tool) ? ctx.files.concat(items) : [items[0]];
   afterFilesChanged();
 }
 async function afterFilesChanged() {
@@ -183,7 +185,19 @@ el.run.addEventListener('click', async () => {
   const t0 = performance.now();
   try {
     await lib('pdflib');
-    const res = await tool.run(ctx);
+    let res;
+    if (isBatch(tool) && ctx.files.length > 1) {
+      const all = ctx.files, notes = [], base = ctx.progress; res = [];
+      try {
+        for (let i = 0; i < all.length; i++) {
+          ctx.files = [all[i]]; ctx.note = null;
+          ctx.progress = (f, m) => base(f == null ? null : (i + f) / all.length, `File ${i + 1}/${all.length}${m ? ' · ' + m : ''}`);
+          try { res.push(...(await tool.run(ctx) || [])); if (ctx.note) notes.push(`${all[i].name}: ${ctx.note}`); }
+          catch (e) { notes.push(`${all[i].name}: failed — ${e.message}`); }
+        }
+      } finally { ctx.files = all; ctx.progress = base; }
+      ctx.note = notes.join('\n') || null;
+    } else res = await tool.run(ctx);
     el.progress.hidden = true; showResults(res || [], ((performance.now() - t0) / 1000).toFixed(1));
   } catch (e) { showError(e); }
   finally { running = false; el.run.disabled = false; }
@@ -200,12 +214,12 @@ function showResults(res, secs) {
     if (r.compareTo) { const d = Math.round((1 - r.blob.size / r.compareTo) * 100); stat = `${fmtSize(r.compareTo)} → ${fmtSize(r.blob.size)} (${d >= 0 ? '−' + d + '% smaller' : '+' + (-d) + '% larger — original was already well optimised'})`; }
     const row = h('div', { class: 'res-row' }, h('div', {}, h('div', { class: 'n' }, r.name), h('div', { class: 's' }, stat)));
     const act = h('div', { class: 'res-act' });
-    const isPdf = r.blob.type === 'application/pdf', isImg = r.blob.type.startsWith('image/');
+    const isPdf = r.blob.type === 'application/pdf', isImg = r.blob.type.startsWith('image/'), isHtml = r.blob.type === 'text/html';
     let prev = null;
-    if (isPdf || (isImg && res.length <= 6)) act.append(h('button', { type: 'button', class: 'btn', onclick: () => {
+    if (isPdf || isHtml || (isImg && res.length <= 6)) act.append(h('button', { type: 'button', class: 'btn', onclick: () => {
       if (prev) { prev.remove(); prev = null; return; }
       const url = URL.createObjectURL(r.blob);
-      prev = isPdf ? h('iframe', { class: 'preview', src: url, title: 'Preview of ' + r.name }) : h('img', { class: 'imgprev', src: url, alt: r.name });
+      prev = isPdf || isHtml ? h('iframe', { class: 'preview', src: url, title: 'Preview of ' + r.name, sandbox: isHtml ? '' : null }) : h('img', { class: 'imgprev', src: url, alt: r.name });
       row.after(prev);
     } }, '👁 Preview'));
     act.append(h('button', { type: 'button', class: 'btn primary', onclick: () => saveAs(r.blob, r.name) }, '⬇ Download'));
@@ -228,4 +242,7 @@ function route() {
 }
 window.addEventListener('hashchange', route);
 renderTabs(); renderGrid(); route();
-if ('serviceWorker' in navigator && location.protocol === 'https:') { /* reserved for future offline support */ }
+/* offline support: cache the app shell and the CDN libraries after first use */
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  navigator.serviceWorker.register('sw.js').catch(() => { /* offline mode unavailable */ });
+}
