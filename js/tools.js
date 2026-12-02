@@ -4,10 +4,10 @@
 'use strict';
 
 const CATS = [
-  ['all', 'All tools'], ['organize', 'Organize'], ['optimize', 'Optimize'],
+  ['all', 'All tools'], ['ai', 'AI (free, on-device)'], ['organize', 'Organize'], ['optimize', 'Optimize'],
   ['to', 'Convert to PDF'], ['from', 'Convert from PDF'], ['edit', 'Edit & Annotate'], ['analyze', 'Analyze & Extract'], ['security', 'Security'], ['text', 'Text & Office'], ['utility', 'QR, Barcode & Images'],
 ];
-const CAT_COLOR = { text: '#ca8a04', utility: '#e11d48', analyze: '#0d9488', organize: 'var(--c-organize)', optimize: 'var(--c-optimize)', to: 'var(--c-to)', from: 'var(--c-from)', edit: 'var(--c-edit)', security: 'var(--c-security)' };
+const CAT_COLOR = { ai: '#8b5cf6', text: '#ca8a04', utility: '#e11d48', analyze: '#0d9488', organize: 'var(--c-organize)', optimize: 'var(--c-optimize)', to: 'var(--c-to)', from: 'var(--c-from)', edit: 'var(--c-edit)', security: 'var(--c-security)' };
 
 /* ---------- shared utilities ---------- */
 const hexRgb = hex => { const n = parseInt(hex.slice(1), 16); return PDFLib.rgb((n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255); };
@@ -872,16 +872,18 @@ const TOOLS = [
     await lib('pdflib'); const doc = await openPdfjs(files[0]), out = await PDFLib.PDFDocument.create(); let hits = 0;
     for (let i = 1; i <= doc.numPages; i++) {
       const page = await doc.getPage(i), vp = page.getViewport({ scale: opts.dpi }), c = await renderPage(doc, i, +opts.dpi), x = c.getContext('2d');
-      const tc = await page.getTextContent(); x.fillStyle = '#000';
+      const tc = await page.getTextContent(); x.fillStyle = '#000'; const mx = document.createElement('canvas').getContext('2d');
       for (const it of tc.items) {
         if (!it.str) continue;
         for (const r of rx) {
           r.lastIndex = 0; let m;
           while ((m = r.exec(it.str)) && m[0]) {
-            const len = it.str.length, a = it.width * (m.index / len), w = it.width * (m[0].length / len), size = Math.hypot(it.transform[2], it.transform[3]);
-            const [x1, y1] = vp.convertToViewportPoint(it.transform[4] + a, it.transform[5] - size * 0.2);
-            const [x2, y2] = vp.convertToViewportPoint(it.transform[4] + a + w, it.transform[5] + size * 0.85);
-            x.fillRect(Math.min(x1, x2) - 1, Math.min(y1, y2) - 1, Math.abs(x2 - x1) + 2, Math.abs(y2 - y1) + 2); hits++;
+            const size = Math.hypot(it.transform[2], it.transform[3]), fam = tc.styles[it.fontName]?.fontFamily || 'sans-serif';
+            mx.font = `100px ${fam}`; const full = mx.measureText(it.str).width || 1, a = it.width * mx.measureText(it.str.slice(0, m.index)).width / full, w = it.width * mx.measureText(m[0]).width / full;
+            const pad = Math.max(1.2, size * 0.12);   // safety margin so no partial glyphs peek out
+            const [x1, y1] = vp.convertToViewportPoint(it.transform[4] + a - pad, it.transform[5] - size * 0.25);
+            const [x2, y2] = vp.convertToViewportPoint(it.transform[4] + a + w + pad, it.transform[5] + size * 0.9);
+            x.fillRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1)); hits++;
           }
         }
       }

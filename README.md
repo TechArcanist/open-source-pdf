@@ -3,10 +3,11 @@
 Free, private PDF tools that run **entirely in your browser** — no uploads, no sign-up, no limits, no watermarks.
 A static site (plain HTML/CSS/JS, no build step) that you can host on GitHub Pages.
 
-## Tools (79)
+## Tools (88)
 
 | Category | Tools |
 |---|---|
+| **AI (free, on-device)** | **AI Writing Assistant** (summarize, simplify, rewrite, grammar, key points, action items) · **Ask Your PDF** (semantic search + extractive or written answers with page sources) · **AI Translator** (15+ languages, Opus-MT) · **AI Background Remover** (RMBG) · **AI Speech to Text** (Whisper, SRT/VTT, microphone) · **Auto-Redact Personal Data** (regex + AI name/org/place detection) |
 | **Organize** | Merge · Split · Split by file size · Remove / Extract pages · Remove blank pages · Organize (drag & drop thumbnails) · Rotate · Crop · Reverse · Resize · Multiple pages per sheet · Insert PDF into PDF · Alternate & Mix (front/back scans) · Split pages in half (book scans) · Make booklet · Add margins / note space |
 | **Optimize** | Compress (light / medium / strong / target size) · Repair · OCR (16 languages) · Grayscale · Scan cleanup & night mode · Flatten forms · Edit metadata |
 | **Convert to PDF** | Image (incl. SVG) · Scan (camera) · Text · Word · Excel/CSV · HTML · Markdown |
@@ -15,7 +16,8 @@ A static site (plain HTML/CSS/JS, no build step) that you can host on GitHub Pag
 | **Analyze & Extract** | Compare PDFs (text diff + visual overlay) · PDF info & inspector · Search in PDF · Offline summary & keywords |
 | **Security** | Protect · Unlock · Sanitize (strip metadata, JavaScript, attachments, comments) |
 | **Text & Office** | Word & character counter · Case converter · Text compare (diff) · JSON formatter & JSON/CSV/YAML converter · Text cleaner & line tools · Encoder/decoder (Base64, URL, HTML, hex) · Password generator · Read aloud (text-to-speech, PDF too) · Markdown editor (live preview → PDF/HTML) · **Invoice generator** · **Resume / CV maker** · Spreadsheet converter (CSV/XLSX/ODS/JSON/HTML) · Word to text/HTML/Markdown |
-| **QR, Barcode & Images** | **QR Code Generator** (link, text, Wi-Fi, contact, email, SMS, WhatsApp, location · colours, dots/rounded styles, logo · PNG/SVG/PDF) · QR Scanner (image or live camera) · Barcode Generator (Code 128, EAN, UPC…) · Signature Maker (transparent PNG) · Compress / Resize / Convert images (batch) |
+| **QR, Barcode & Images** | (also: Crop/rotate/adjust image · Hash & checksum generator · Lorem ipsum) |
+| **QR, Barcode & Images (details)** | **QR Code Generator** (link, text, Wi-Fi, contact, email, SMS, WhatsApp, location · colours, dots/rounded styles, logo · PNG/SVG/PDF) · QR Scanner (image or live camera) · Barcode Generator (Code 128, EAN, UPC…) · Signature Maker (transparent PNG) · Compress / Resize / Convert images (batch) |
 
 Extras: **batch mode** (drop many files on any single-file tool), **installable & offline** (PWA — works without a connection after first use), light/dark theme, paste-to-upload, `/` to search.
 
@@ -55,6 +57,7 @@ python -m http.server 8080
 | [html2canvas](https://html2canvas.hertzen.com/) | HTML → image-based PDF |
 | [SheetJS](https://sheetjs.com/) | Excel / CSV read & write |
 | [PptxGenJS](https://gitbrent.github.io/PptxGenJS/) | PowerPoint export |
+| [Transformers.js](https://huggingface.co/docs/transformers.js) | on-device AI (Qwen2.5-0.5B, MiniLM, DistilBERT, Opus-MT, RMBG-1.4, Whisper, BERT-NER) |
 | [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) | QR codes |
 | [jsQR](https://github.com/cozmo/jsQR) | QR scanning |
 | [JsBarcode](https://github.com/lindell/JsBarcode) | barcodes |
@@ -69,6 +72,7 @@ js/tools.js    core tools — each is one object: { id, name, desc, cat, fields[
 js/tools2.js   advanced tools (compare, Bates, forms, QR, booklet, summarize…)
 js/tools3.js   QR/barcode generator & scanner, signature maker, image tools
 js/tools4.js   text & office tools (counter, JSON, invoice, resume, markdown, TTS…)
+js/tools5.js   on-device AI tools (Transformers.js) + image edit, hash, lorem
 sw.js          service worker (offline support)
 js/app.js      router, home grid, upload/options/results UI
 ```
@@ -89,6 +93,12 @@ Append an object to the `TOOLS` array in `js/tools.js` or `js/tools2.js`:
   },
 }
 ```
+
+## About the AI tools
+
+All AI features run **in your browser** with open models via Transformers.js — no server, no API key, no account. Models are downloaded once from the Hugging Face hub (25 MB – ~0.8 GB depending on the tool) and cached by the browser. Your text, audio, images and PDFs are never uploaded.
+
+Be realistic about quality: these are *small* models. Translation (Opus-MT), search, background removal, speech-to-text and name detection are solid; the 0.5B writing model is useful for grammar, summaries and key points but can make mistakes or hallucinate, so always check the cited sources and results. WebGPU (recent Chrome/Edge) makes the writing model fast; other browsers fall back to slower CPU mode.
 
 ## Known limitations (honest notes)
 
