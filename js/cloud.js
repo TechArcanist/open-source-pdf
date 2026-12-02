@@ -52,7 +52,7 @@ async function signInCallback() {   // GitHub sends people back with ?code=…&s
     setAuth(j); GH.repo = ''; kv.set('osp-gh-repo', '');
     const inst = await gh('/user/installations'), repos = [];
     for (const i of (inst.installations || []).filter(i => i.app_slug === GH_APP.slug)) { const rr = await gh(`/user/installations/${i.id}/repositories?per_page=100`); repos.push(...(rr.repositories || [])); }
-    if (!repos.length) return openCloud('Almost done: click “Choose repository” and give Open Source PDF access to one private repository.');
+    if (!repos.length) return openCloud('You’re signed in. Almost done: create a private repository (step 1) and give Open Source PDF access to it (step 2).');
     const pick = repos.find(r => r.name === 'pdf-files') || (repos.length === 1 ? repos[0] : null);
     if (pick) return useRepo(pick);
     openCloud('', repos);
@@ -183,7 +183,13 @@ async function paintCloud(gate = '', repos = null) {
   const body = h('div', { class: 'cloud-body' }); box.replaceChildren(head, gate ? h('div', { class: 'alert info', style: 'margin:0 0 12px' }, gate) : '', body);
   if (repos) { const sel = h('select', {}, ...repos.map(r => h('option', { value: r.full_name }, r.full_name + (r.private ? '' : ' (public!)')))); body.append(h('p', {}, 'Which repository should hold your files?'), sel, bar(h('button', { class: 'btn primary', type: 'button', onclick: () => useRepo(repos.find(r => r.full_name === sel.value)).catch(e => toast(e.message)) }, 'Use this repository'))); return; }
   if (!cloudOn()) {
-    if (signinReady()) body.append(bar(h('button', { class: 'btn primary', type: 'button', onclick: () => startSignIn(false), html: svgIcon('github', 18) + '<span>Sign in with GitHub</span>' }), h('button', { class: 'btn', type: 'button', onclick: () => startSignIn(true) }, 'Choose repository')));
+    if (signinReady()) {   // first time: create a private repo (pre-filled), then install the app on just that repo. Returning: plain sign-in.
+      const NEW_REPO = 'https://github.com/new?name=pdf-files&visibility=private&description=' + encodeURIComponent('Files and settings saved from Open Source PDF (pdf.techarcanist.com)');
+      body.append(h('p', { class: 'sub', style: 'margin:0 0 8px' }, 'First time? Two quick steps:'),
+        bar(h('a', { class: 'btn', href: NEW_REPO, target: '_blank', rel: 'noopener', html: '<span>1 · Create a private repository</span>' }), h('button', { class: GH.token ? 'btn primary' : 'btn', type: 'button', onclick: () => startSignIn(true) }, '2 · Give access to it')),
+        h('p', { class: 'help', style: 'margin:4px 0 14px' }, 'Step 1 opens GitHub with “pdf-files”, set to Private, already filled in — just click “Create repository”. In step 2 choose “Only select repositories” and pick it.'));
+      if (!GH.token) body.append(h('p', { class: 'sub', style: 'margin:0 0 8px' }, 'Already set up?'), bar(h('button', { class: 'btn primary', type: 'button', onclick: () => startSignIn(false), html: svgIcon('github', 18) + '<span>Sign in with GitHub</span>' })));
+    }
     const tok = h('input', { type: 'password', placeholder: 'github_pat_…', autocomplete: 'off' }), repo = h('input', { type: 'text', placeholder: 'your-name/pdf-files', value: GH.repo || '' }), rem = h('input', { type: 'checkbox', checked: true });
     body.append(h('details', { open: !signinReady() }, h('summary', { style: 'font-weight:600;margin:8px 0' }, 'Connect with a personal access token'),
       h('ol', { class: 'cloud-steps' },
