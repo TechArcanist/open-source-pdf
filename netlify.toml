@@ -1,0 +1,10 @@
+# Netlify settings for Open Source PDF. Netlify only hosts the small "Sign in with GitHub" helper;
+# the website itself is served from GitHub Pages. The site is plain files, so there is no build step.
+[build]
+  publish = "."
+  functions = "netlify/functions"
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"

@@ -39,7 +39,7 @@ function startSignIn(install) {
   if (!signinReady()) return openCloud();
   const s = b64u(crypto.getRandomValues(new Uint8Array(18))); kv.set('osp-gh-state', s);
   location.href = install ? `https://github.com/apps/${GH_APP.slug}/installations/new?state=${s}`
-    : `https://github.com/login/oauth/authorize?client_id=${encodeURIComponent(GH_APP.clientId)}&state=${s}&redirect_uri=${encodeURIComponent(location.origin + location.pathname)}`;
+    : `https://github.com/login/oauth/authorize?client_id=${encodeURIComponent(GH_APP.clientId)}&state=${s}&redirect_uri=${encodeURIComponent(location.origin + location.pathname.replace(/index\.html$/, ''))}`;   // must equal the GitHub App's callback URL
 }
 async function signInCallback() {   // GitHub sends people back with ?code=…&state=…
   const q = new URLSearchParams(location.search), code = q.get('code'), state = q.get('state');
