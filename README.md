@@ -3,7 +3,7 @@
 Free, private PDF tools that run **entirely in your browser** — no uploads, no sign-up, no limits, no watermarks.
 A static site (plain HTML/CSS/JS, no build step) that you can host on GitHub Pages.
 
-## Tools (67)
+## Tools (79)
 
 | Category | Tools |
 |---|---|
@@ -14,6 +14,7 @@ A static site (plain HTML/CSS/JS, no build step) that you can host on GitHub Pag
 | **Edit & Annotate** | Visual editor · Fill PDF form · Sign · Page numbers · Bates numbering · Header & footer · Watermark · Stamps (APPROVED, DRAFT…) · QR code · Highlight text by keyword · Redact |
 | **Analyze & Extract** | Compare PDFs (text diff + visual overlay) · PDF info & inspector · Search in PDF · Offline summary & keywords |
 | **Security** | Protect · Unlock · Sanitize (strip metadata, JavaScript, attachments, comments) |
+| **Text & Office** | Word & character counter · Case converter · Text compare (diff) · JSON formatter & JSON/CSV/YAML converter · Text cleaner & line tools · Encoder/decoder (Base64, URL, HTML, hex) · Password generator · Read aloud (text-to-speech, PDF too) · Markdown editor (live preview → PDF/HTML) · **Invoice generator** · **Resume / CV maker** · Spreadsheet converter (CSV/XLSX/ODS/JSON/HTML) · Word to text/HTML/Markdown |
 | **QR, Barcode & Images** | **QR Code Generator** (link, text, Wi-Fi, contact, email, SMS, WhatsApp, location · colours, dots/rounded styles, logo · PNG/SVG/PDF) · QR Scanner (image or live camera) · Barcode Generator (Code 128, EAN, UPC…) · Signature Maker (transparent PNG) · Compress / Resize / Convert images (batch) |
 
 Extras: **batch mode** (drop many files on any single-file tool), **installable & offline** (PWA — works without a connection after first use), light/dark theme, paste-to-upload, `/` to search.
@@ -67,6 +68,7 @@ js/core.js     helpers: library loader, page ranges, PDF.js text extraction, HTM
 js/tools.js    core tools — each is one object: { id, name, desc, cat, fields[], run(ctx) }
 js/tools2.js   advanced tools (compare, Bates, forms, QR, booklet, summarize…)
 js/tools3.js   QR/barcode generator & scanner, signature maker, image tools
+js/tools4.js   text & office tools (counter, JSON, invoice, resume, markdown, TTS…)
 sw.js          service worker (offline support)
 js/app.js      router, home grid, upload/options/results UI
 ```

@@ -5,9 +5,9 @@
 
 const CATS = [
   ['all', 'All tools'], ['organize', 'Organize'], ['optimize', 'Optimize'],
-  ['to', 'Convert to PDF'], ['from', 'Convert from PDF'], ['edit', 'Edit & Annotate'], ['analyze', 'Analyze & Extract'], ['security', 'Security'], ['utility', 'QR, Barcode & Images'],
+  ['to', 'Convert to PDF'], ['from', 'Convert from PDF'], ['edit', 'Edit & Annotate'], ['analyze', 'Analyze & Extract'], ['security', 'Security'], ['text', 'Text & Office'], ['utility', 'QR, Barcode & Images'],
 ];
-const CAT_COLOR = { utility: '#e11d48', analyze: '#0d9488', organize: 'var(--c-organize)', optimize: 'var(--c-optimize)', to: 'var(--c-to)', from: 'var(--c-from)', edit: 'var(--c-edit)', security: 'var(--c-security)' };
+const CAT_COLOR = { text: '#ca8a04', utility: '#e11d48', analyze: '#0d9488', organize: 'var(--c-organize)', optimize: 'var(--c-optimize)', to: 'var(--c-to)', from: 'var(--c-from)', edit: 'var(--c-edit)', security: 'var(--c-security)' };
 
 /* ---------- shared utilities ---------- */
 const hexRgb = hex => { const n = parseInt(hex.slice(1), 16); return PDFLib.rgb((n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255); };
