@@ -23,7 +23,7 @@ const KEYWORDS = {
   'pdf-to-excel': 'xlsx spreadsheet table convert', 'excel-to-pdf': 'xlsx xls csv spreadsheet', 'pdf-to-pptx': 'powerpoint slides ppt presentation', protect: 'password encrypt lock secure',
   unlock: 'password decrypt remove restriction', ocr: 'scan recognize text searchable', edit: 'annotate text highlight draw fill form', sign: 'signature esign', watermark: 'stamp',
   redact: 'blackout censor hide remove sensitive', organize: 'reorder rearrange sort pages', 'remove-pages': 'delete', 'extract-pages': 'select', 'page-numbers': 'numbering bates', metadata: 'properties info author title',
-  nup: 'booklet handout sheet', resize: 'a4 letter paper size', crop: 'trim margin', 'scan-to-pdf': 'camera mobile photo document scanner',
+  nup: 'booklet handout sheet', 'qr-generator': 'qr code maker link url wifi vcard whatsapp create generate barcode', 'qr-scanner': 'read scan decode camera qr', barcode: 'ean upc code128 generate', 'signature-maker': 'sign draw type transparent png esign', 'image-compress': 'photo jpg png webp reduce size exif', 'image-resize': 'photo scale dimensions instagram social', 'image-convert': 'jpg png webp heic format', resize: 'a4 letter paper size', crop: 'trim margin', 'scan-to-pdf': 'camera mobile photo document scanner',
 };
 function renderTabs() {
   const tabs = $('#tabs'); tabs.replaceChildren();
@@ -65,6 +65,7 @@ function openTool(t) {
   $('#drop-title').textContent = t.multiple || isBatch(t) ? 'Drop files here' : 'Drop a file here';
   $('#drop-hint').textContent = t.hint || (t.multiple ? 'You can select several files' : isBatch(t) ? 'Tip: add several files to process them all in one go (batch mode)' : '');
   clearOutput(); renderFields(t); renderFiles(); updateVisibility();
+  if (t.standalone) Promise.resolve(t.ui(ctx, el.extra)).catch(showError); // tools with their own UI and no file upload
   window.scrollTo({ top: 0 });
 }
 const minFiles = t => t.min ?? 1;
@@ -73,8 +74,8 @@ const isBatch = t => !t.multiple && !t.custom && t.min === undefined && t.batch 
 function updateVisibility() {
   const ok = ctx.files.length >= minFiles(tool), has = ctx.files.length > 0;
   const showOpts = (ok || minFiles(tool) === 0) && (tool.fields.length > 0);
-  el.opts.hidden = !showOpts; el.actions.hidden = !(ok || minFiles(tool) === 0) || (minFiles(tool) > 0 && !has);
-  el.extra.hidden = !has;
+  el.opts.hidden = !showOpts; el.actions.hidden = !!tool.noRun || !(ok || minFiles(tool) === 0) || (minFiles(tool) > 0 && !has);
+  el.extra.hidden = !has && !tool.standalone; el.drop.hidden = !!tool.standalone;
   el.run.textContent = tool.cta || ({ merge: 'Merge PDF', split: 'Split PDF', compress: 'Compress PDF', ocr: 'Start OCR', protect: 'Protect PDF', unlock: 'Unlock PDF', edit: 'Save edited PDF', organize: 'Save PDF', sign: 'Sign PDF', redact: 'Redact PDF' }[tool.id] || tool.name);
   if (tool.id === 'merge' && has && !ok) { $('#drop-hint').textContent = 'Add at least one more PDF to merge'; }
 }
@@ -136,7 +137,7 @@ async function afterFilesChanged() {
 }
 function renderFiles() {
   el.files.replaceChildren();
-  if (tool.custom && !ctx.files.length) el.extra.replaceChildren();
+  if (tool.custom && !tool.standalone && !ctx.files.length) el.extra.replaceChildren();
   let dragIdx = null;
   ctx.files.forEach((it, idx) => {
     const thumb = h('img', { class: 'thumb', alt: '' }), sub = h('div', { class: 'sub' }, fmtSize(it.size));
@@ -173,8 +174,8 @@ el.drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' 
 el.input.addEventListener('change', () => { addFiles(el.input.files); el.input.value = ''; });
 ['dragenter', 'dragover'].forEach(ev => document.addEventListener(ev, e => { if (tool && !$('#view-tool').hidden) { e.preventDefault(); el.drop.classList.add('over'); } }));
 ['dragleave', 'drop'].forEach(ev => document.addEventListener(ev, e => { if (ev === 'dragleave' && e.relatedTarget) return; el.drop.classList.remove('over'); }));
-document.addEventListener('drop', e => { if (tool && !$('#view-tool').hidden && e.dataTransfer?.files?.length) { e.preventDefault(); addFiles(e.dataTransfer.files); } });
-window.addEventListener('paste', e => { if (tool && !$('#view-tool').hidden && e.clipboardData?.files?.length && !/input|textarea/i.test(e.target.tagName)) addFiles(e.clipboardData.files); });
+document.addEventListener('drop', e => { if (tool && !tool.standalone && !$('#view-tool').hidden && e.dataTransfer?.files?.length) { e.preventDefault(); addFiles(e.dataTransfer.files); } });
+window.addEventListener('paste', e => { if (tool && !tool.standalone && !$('#view-tool').hidden && e.clipboardData?.files?.length && !/input|textarea/i.test(e.target.tagName)) addFiles(e.clipboardData.files); });
 
 /* run */
 let running = false;
@@ -202,7 +203,10 @@ el.run.addEventListener('click', async () => {
   } catch (e) { showError(e); }
   finally { running = false; el.run.disabled = false; }
 });
-$('#clear').addEventListener('click', () => { ctx.files = []; clearOutput(); renderFields(tool); afterFilesChanged(); });
+$('#clear').addEventListener('click', () => {
+  ctx.files = []; clearOutput(); renderFields(tool);
+  if (tool.standalone) { ctx.state = {}; Promise.resolve(tool.ui(ctx, el.extra)).catch(showError); } else afterFilesChanged();
+});
 
 function showResults(res, secs) {
   const box = el.results; box.replaceChildren();
