@@ -4,9 +4,9 @@
    2. "Sign in with GitHub" (optional): needs a GitHub App + the small netlify/functions/gh-auth.mjs helper. Fill GH_APP / AUTH_URL below. */
 'use strict';
 
-const GH_APP = { slug: '', clientId: '' };          // e.g. { slug: 'open-source-pdf-files', clientId: 'Iv23li…' }
-const AUTH_URL = '';                                // e.g. 'https://your-site.netlify.app/.netlify/functions/gh-auth'
-const SIGNIN_HOSTS = [];                            // hostnames allowed to start sign-in, e.g. ['pdf.example.com']
+const GH_APP = { slug: 'open-source-pdf-cloud', clientId: 'Iv23liFirotf22U8tL8J' };   // github.com/apps/open-source-pdf-cloud
+const AUTH_URL = 'https://open-source-pdf-cloud.netlify.app/.netlify/functions/gh-auth';   // netlify/functions/gh-auth.mjs
+const SIGNIN_HOSTS = ['techarcanist.com'];          // hostnames allowed to start sign-in
 const CLOUD_DIR = 'open-source-pdf';
 
 const kv = {
