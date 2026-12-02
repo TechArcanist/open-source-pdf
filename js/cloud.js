@@ -74,7 +74,14 @@ const enc = s => new TextEncoder().encode(s);
 async function ghHead(retry = true) {
   try { const ref = await gh(`/repos/${GH.repo}/git/ref/heads/${encodeURIComponent(GH.branch)}`), c = await gh(`/repos/${GH.repo}/git/commits/${ref.object.sha}`); return { commit: ref.object.sha, tree: c.tree.sha }; }
   catch (e) {   // brand-new empty repository: create a first file so there is a branch to commit to
-    if (retry && (e.status === 409 || e.status === 404)) { await gh(`/repos/${GH.repo}/contents/${CLOUD_DIR}/README.md`, { method: 'PUT', body: { message: 'Set up Open Source PDF storage', content: btoa('# Open Source PDF\n\nFiles and settings saved from Open Source PDF. This folder is managed by the app.\n'), branch: GH.branch } }); return ghHead(false); }
+    if (retry && (e.status === 409 || e.status === 404)) {
+      try { await gh(`/repos/${GH.repo}/contents/${CLOUD_DIR}/README.md`, { method: 'PUT', body: { message: 'Set up Open Source PDF storage', content: btoa('# Open Source PDF\n\nFiles and settings saved from Open Source PDF. This folder is managed by the app.\n'), branch: GH.branch } }); }
+      catch (e2) { if (e2.status !== 422) throw e2; }   // 422 = another tab already created it
+      for (let i = 0; i < 8; i++) {   // GitHub can take a few seconds to report the first commit of a new repository
+        await new Promise(r => setTimeout(r, 1000 + i * 500));
+        try { return await ghHead(false); } catch (e3) { if (e3.status !== 409 && e3.status !== 404) throw e3; }
+      }
+    }
     throw e;
   }
 }
