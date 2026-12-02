@@ -3,11 +3,12 @@
 Free, private PDF tools that run **entirely in your browser** — no uploads, no sign-up, no limits, no watermarks.
 A static site (plain HTML/CSS/JS, no build step) that you can host on GitHub Pages.
 
-## Tools (98)
+## Tools (101)
 
 | Category | Tools |
 |---|---|
 | **AI (free, on-device)** | **AI Writing Assistant** (summarize, simplify, rewrite, grammar, key points, action items) · **Ask Your PDF** (semantic search + extractive or written answers with page sources) · **AI Translator** (15+ languages, Opus-MT) · **AI Background Remover** (RMBG) · **AI Speech to Text** (Whisper, SRT/VTT, microphone) · **Auto-Redact Personal Data** (regex + AI name/org/place detection) |
+| **Pro tools** | **Document Scanner** (Adobe-Scan style: camera or photos, automatic page-edge detection, draggable corners, 10 filters — magic colour, lighten, whiteboard, vivid, grayscale, B&W, receipt, sharp text, photo — brightness/contrast, rotate, output shapes A4/Letter/card/square, multi-page reorder, PDF/JPG export, optional searchable OCR) · **Digital Signature** (real PKCS#7 certificate signatures with your .p12/.pfx or a generated self-signed certificate) · **Verify PDF signatures** (document unchanged? who signed?) · **Handwriting to Text** (TrOCR) · **Compress before/after comparison** · **Interface in 8 languages** (English, Español, Français, Deutsch, Português, हिन्दी, العربية, 中文 — site shell, categories and common buttons) |
 | **Newest** | **Sign PDF** (draw / type / upload, click to place, initials on every page, dates) · **Crop PDF** (draw the area) · **Add bookmarks / table of contents** · **Add links** (auto-link URLs & e-mails, phrase → URL/page) · **Create fillable form** · **Extract table** (draw a box → Excel/CSV) · **PDF viewer** (search, zoom, night mode) · **Document scanner** (4-corner perspective fix → PDF) · **EPUB ⇄ PDF** · **Invoice/receipt data extractor** · **AI image alt-text** · **Edit existing text** in the visual editor · **“Keep going”**: send any PDF result straight into another tool · remembered settings · Ctrl+Enter to run |
 | **Organize** | Merge · Split · Split by file size · Remove / Extract pages · Remove blank pages · Organize (drag & drop thumbnails) · Rotate · Crop · Reverse · Resize · Multiple pages per sheet · Insert PDF into PDF · Alternate & Mix (front/back scans) · Split pages in half (book scans) · Make booklet · Add margins / note space |
 | **Optimize** | Compress (light / medium / strong / target size) · Repair · OCR (16 languages) · Grayscale · Scan cleanup & night mode · Flatten forms · Edit metadata |
@@ -59,6 +60,7 @@ python -m http.server 8080
 | [SheetJS](https://sheetjs.com/) | Excel / CSV read & write |
 | [PptxGenJS](https://gitbrent.github.io/PptxGenJS/) | PowerPoint export |
 | [Transformers.js](https://huggingface.co/docs/transformers.js) | on-device AI (Qwen2.5-0.5B, MiniLM, DistilBERT, Opus-MT, RMBG-1.4, Whisper, BERT-NER) |
+| [node-forge](https://github.com/digitalbazaar/forge) | PKCS#7 / PKCS#12 / X.509 for digital signatures |
 | [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) | QR codes |
 | [jsQR](https://github.com/cozmo/jsQR) | QR scanning |
 | [JsBarcode](https://github.com/lindell/JsBarcode) | barcodes |
@@ -74,7 +76,9 @@ js/tools2.js   advanced tools (compare, Bates, forms, QR, booklet, summarize…)
 js/tools3.js   QR/barcode generator & scanner, signature maker, image tools
 js/tools4.js   text & office tools (counter, JSON, invoice, resume, markdown, TTS…)
 js/tools5.js   on-device AI tools (Transformers.js) + image edit, hash, lorem
-js/tools6.js   visual tools (sign, crop, forms, tables, scanner), bookmarks, links, viewer, EPUB, data extraction
+js/tools6.js   visual tools (sign, crop, forms, tables), bookmarks, links, viewer, EPUB, data extraction
+js/tools7.js   Adobe-Scan-style scanner, digital signatures + verification, handwriting OCR
+js/i18n.js     interface translations
 sw.js          service worker (offline support)
 js/app.js      router, home grid, upload/options/results UI
 ```
@@ -108,7 +112,11 @@ Be realistic about quality: these are *small* models. Translation (Opus-MT), sea
 - PDF → Word/Excel/HTML extract text and simple layout; complex multi-column designs may need clean-up. Scanned PDFs need OCR first.
 - Word/Excel/HTML → PDF has an *image-based* mode (exact look) and a *print* mode (selectable text via the browser's “Save as PDF”).
 - Searchable-PDF OCR output supports Latin-script languages; other scripts export as text.
-- Not included: PDF/A conversion, PowerPoint → PDF, certificate-based **digital signatures** (the signature tools place a visible signature image, like signing on paper), handwriting recognition, automatic page-edge detection in the scanner (you drag the four corners), and a full interface translation.
+- Not included: PDF/A conversion and PowerPoint → PDF.
+- **Digital Signature**: signatures are standard PKCS#7 (adbe.pkcs7.detached) and are verified by this site's own checker, but they have not been tested in Adobe Acrobat. A self-signed certificate proves the file is unchanged, not who you are — readers will show the signer as unverified. Use a certificate from a trusted authority for legally recognised signatures. Signing re-saves the file, so earlier signatures in it are invalidated. “Sign PDF” / “Edit PDF” still just place a visible signature image.
+- **Scanner**: automatic edge detection works best with a lighter/darker page on a contrasting surface; otherwise drag the corners.
+- **Handwriting**: reads neat, single-line handwriting in English; messy or cursive-connected writing and non-English scripts will be unreliable.
+- **Translation of the interface** covers the site shell, categories and common buttons; tool names and descriptions stay in English (use your browser's page translation for those).
 - “Edit existing text” covers the old text with the page background and types the new text in a standard font — it does not edit the original font data.
 
 ## License

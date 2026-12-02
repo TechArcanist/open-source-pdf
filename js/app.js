@@ -15,6 +15,12 @@
   if (m) $('#gh-link').href = `https://github.com/${m[1]}${repo ? '/' + repo : ''}`;
 })();
 
+/* ---------- language ---------- */
+(function initLang() {
+  const sel = $('#lang'); LANGS.forEach(([c, n]) => sel.append(h('option', { value: c, selected: c === LANG }, n)));
+  sel.addEventListener('change', () => { LANG = sel.value; localStorage.setItem('osp-lang', LANG); applyI18n(); renderTabs(); if (tool) $('#drop-title').textContent = tr(tool.multiple || isBatch(tool) ? 'Drop files here' : 'Drop a file here'); });
+})();
+
 /* ---------- home ---------- */
 let activeCat = 'all';
 const KEYWORDS = {
@@ -23,13 +29,13 @@ const KEYWORDS = {
   'pdf-to-excel': 'xlsx spreadsheet table convert', 'excel-to-pdf': 'xlsx xls csv spreadsheet', 'pdf-to-pptx': 'powerpoint slides ppt presentation', protect: 'password encrypt lock secure',
   unlock: 'password decrypt remove restriction', ocr: 'scan recognize text searchable', edit: 'annotate text highlight draw fill form', sign: 'signature esign', watermark: 'stamp',
   redact: 'blackout censor hide remove sensitive', organize: 'reorder rearrange sort pages', 'remove-pages': 'delete', 'extract-pages': 'select', 'page-numbers': 'numbering bates', metadata: 'properties info author title',
-  nup: 'booklet handout sheet', 'add-bookmarks': 'toc outline chapters navigation headings', 'add-links': 'hyperlink url clickable', 'form-builder': 'fillable form fields checkbox dropdown create', 'extract-table': 'table excel csv area select', 'pdf-viewer': 'read open view search zoom dark', 'doc-scanner': 'camera photo paper perspective straighten cam scanner', 'epub-to-pdf': 'ebook book kindle', 'pdf-to-epub': 'ebook book kindle reader', 'invoice-extract': 'receipt total vendor data ocr parse', 'image-alt-text': 'caption describe accessibility seo', 'ai-assistant': 'chatgpt llm rewrite summarize grammar paraphrase writer qwen', 'ai-ask-pdf': 'chat question answer rag chatpdf semantic', 'ai-translate': 'language translation spanish french german hindi', 'ai-remove-bg': 'background removal cutout transparent rmbg photo', 'ai-transcribe': 'whisper audio video subtitles srt speech voice dictation meeting', 'redact-pii': 'anonymize personal data gdpr privacy names ner', 'image-edit': 'crop rotate flip brightness contrast photo editor', 'hash-generator': 'sha256 checksum md5 verify', 'lorem-ipsum': 'placeholder dummy text', 'word-counter': 'count characters reading time letters', 'case-converter': 'uppercase lowercase title camel snake', 'text-diff': 'compare difference changes', 'json-tools': 'format minify validate yaml csv', 'text-cleaner': 'duplicate lines sort trim extract emails', encoder: 'base64 url html hex decode', 'password-generator': 'random secure strong', 'read-aloud': 'tts speech speak voice listen', 'markdown-editor': 'md write preview', 'invoice-maker': 'bill receipt quote estimate', 'resume-maker': 'cv curriculum vitae job', 'spreadsheet-convert': 'csv xlsx excel ods json table', 'word-to-text': 'docx extract markdown html', 'qr-generator': 'qr code maker link url wifi vcard whatsapp create generate barcode', 'qr-scanner': 'read scan decode camera qr', barcode: 'ean upc code128 generate', 'signature-maker': 'sign draw type transparent png esign', 'image-compress': 'photo jpg png webp reduce size exif', 'image-resize': 'photo scale dimensions instagram social', 'image-convert': 'jpg png webp heic format', resize: 'a4 letter paper size', crop: 'trim margin', 'scan-to-pdf': 'camera mobile photo document scanner',
+  nup: 'booklet handout sheet', 'digital-sign': 'certificate pkcs7 cryptographic pfx p12 legal esign adobe', 'verify-signatures': 'check validate signed tamper', 'handwriting-ocr': 'handwritten notes trocr cursive', 'add-bookmarks': 'toc outline chapters navigation headings', 'add-links': 'hyperlink url clickable', 'form-builder': 'fillable form fields checkbox dropdown create', 'extract-table': 'table excel csv area select', 'pdf-viewer': 'read open view search zoom dark', 'doc-scanner': 'camera photo paper perspective straighten cam scanner', 'epub-to-pdf': 'ebook book kindle', 'pdf-to-epub': 'ebook book kindle reader', 'invoice-extract': 'receipt total vendor data ocr parse', 'image-alt-text': 'caption describe accessibility seo', 'ai-assistant': 'chatgpt llm rewrite summarize grammar paraphrase writer qwen', 'ai-ask-pdf': 'chat question answer rag chatpdf semantic', 'ai-translate': 'language translation spanish french german hindi', 'ai-remove-bg': 'background removal cutout transparent rmbg photo', 'ai-transcribe': 'whisper audio video subtitles srt speech voice dictation meeting', 'redact-pii': 'anonymize personal data gdpr privacy names ner', 'image-edit': 'crop rotate flip brightness contrast photo editor', 'hash-generator': 'sha256 checksum md5 verify', 'lorem-ipsum': 'placeholder dummy text', 'word-counter': 'count characters reading time letters', 'case-converter': 'uppercase lowercase title camel snake', 'text-diff': 'compare difference changes', 'json-tools': 'format minify validate yaml csv', 'text-cleaner': 'duplicate lines sort trim extract emails', encoder: 'base64 url html hex decode', 'password-generator': 'random secure strong', 'read-aloud': 'tts speech speak voice listen', 'markdown-editor': 'md write preview', 'invoice-maker': 'bill receipt quote estimate', 'resume-maker': 'cv curriculum vitae job', 'spreadsheet-convert': 'csv xlsx excel ods json table', 'word-to-text': 'docx extract markdown html', 'qr-generator': 'qr code maker link url wifi vcard whatsapp create generate barcode', 'qr-scanner': 'read scan decode camera qr', barcode: 'ean upc code128 generate', 'signature-maker': 'sign draw type transparent png esign', 'image-compress': 'photo jpg png webp reduce size exif', 'image-resize': 'photo scale dimensions instagram social', 'image-convert': 'jpg png webp heic format', resize: 'a4 letter paper size', crop: 'trim margin', 'scan-to-pdf': 'camera mobile photo document scanner',
 };
 function renderTabs() {
   const tabs = $('#tabs'); tabs.replaceChildren();
   CATS.forEach(([id, label]) => {
     const n = id === 'all' ? TOOLS.length : TOOLS.filter(t => t.cat === id).length;
-    tabs.append(h('button', { class: 'tab', role: 'tab', 'aria-selected': String(activeCat === id), onclick: () => { activeCat = id; renderTabs(); renderGrid(); } }, `${label} `, h('small', {}, n)));
+    tabs.append(h('button', { class: 'tab', role: 'tab', 'aria-selected': String(activeCat === id), onclick: () => { activeCat = id; renderTabs(); renderGrid(); } }, `${tr(label)} `, h('small', {}, n)));
   });
 }
 function renderGrid() {
@@ -68,7 +74,7 @@ function openTool(t) {
   $('#t-title').textContent = t.name; $('#t-desc').textContent = t.desc;
   const ic = $('#t-icon'); ic.textContent = t.icon; ic.style.setProperty('--cc', CAT_COLOR[t.cat]);
   el.input.multiple = !!t.multiple || !!isBatch(t); el.input.accept = t.accept || ''; if (t.capture) el.input.setAttribute('capture', 'environment'); else el.input.removeAttribute('capture');
-  $('#drop-title').textContent = t.multiple || isBatch(t) ? 'Drop files here' : 'Drop a file here';
+  $('#drop-title').textContent = tr(t.multiple || isBatch(t) ? 'Drop files here' : 'Drop a file here');
   $('#drop-hint').textContent = t.hint || (t.multiple ? 'You can select several files' : isBatch(t) ? 'Tip: add several files to process them all in one go (batch mode)' : '');
   el.extra.replaceChildren(); clearOutput(); renderFields(t); renderFiles(); updateVisibility();
   if (chain) { const f = chain; chain = null; addFiles(f); }
@@ -222,7 +228,7 @@ function showResults(res, secs) {
   const box = el.results; box.replaceChildren();
   if (ctx.note) { el.notice.textContent = 'ℹ ' + ctx.note; el.notice.hidden = false; }
   if (!res.length) { if (ctx.note) return; box.append(h('h3', {}, 'Done')); box.hidden = false; return; }
-  box.append(h('h3', {}, '✔ Done!'), h('p', { class: 'stat' }, `Finished in ${secs}s — processed entirely on your device.`));
+  box.append(h('h3', {}, tr('✔ Done!')), h('p', { class: 'stat' }, `Finished in ${secs}s — processed entirely on your device.`));
   res.forEach(r => {
     let stat = fmtSize(r.blob.size);
     if (r.compareTo) { const d = Math.round((1 - r.blob.size / r.compareTo) * 100); stat = `${fmtSize(r.compareTo)} → ${fmtSize(r.blob.size)} (${d >= 0 ? '−' + d + '% smaller' : '+' + (-d) + '% larger — original was already well optimised'})`; }
@@ -235,23 +241,40 @@ function showResults(res, secs) {
       const url = URL.createObjectURL(r.blob);
       prev = isPdf || isHtml ? h('iframe', { class: 'preview', src: url, title: 'Preview of ' + r.name, sandbox: isHtml ? '' : null }) : h('img', { class: 'imgprev', src: url, alt: r.name });
       row.after(prev);
-    } }, '👁 Preview'));
-    act.append(h('button', { type: 'button', class: 'btn primary', onclick: () => saveAs(r.blob, r.name) }, '⬇ Download'));
+    } }, tr('👁 Preview')));
+    if (r.orig && isPdf) act.append(h('button', { type: 'button', class: 'btn', onclick: () => { if (prev) { prev.remove(); prev = null; return; } prev = comparePanel(r); row.after(prev); } }, tr('🔍 Compare quality')));
+    act.append(h('button', { type: 'button', class: 'btn primary', onclick: () => saveAs(r.blob, r.name) }, tr('⬇ Download')));
     row.append(act); box.append(row);
   });
   const pdfs = res.filter(r => r.blob.type === 'application/pdf');
   if (pdfs.length === 1) {
     const next = TOOLS.filter(t => t.id !== tool.id && !t.standalone && /pdf/.test(t.accept || '') && (t.min ?? 1) <= 1 && !t.multiple);
-    box.append(h('div', { class: 'res-row' }, h('div', {}, h('div', { class: 'n' }, '➜ Keep going'), h('div', { class: 's' }, 'Send this result straight into another tool — no re-uploading')),
+    box.append(h('div', { class: 'res-row' }, h('div', {}, h('div', { class: 'n' }, tr('➜ Keep going')), h('div', { class: 's' }, tr('Send this result straight into another tool — no re-uploading'))),
       h('select', { style: 'width:auto;max-width:260px', 'aria-label': 'Continue in another tool', onchange: e => { if (!e.target.value) return; chain = [new File([pdfs[0].blob], pdfs[0].name, { type: 'application/pdf' })]; location.hash = '#/' + e.target.value; } },
-        h('option', { value: '' }, 'Choose a tool…'), ...next.map(t => h('option', { value: t.id }, t.name)))));
+        h('option', { value: '' }, tr('Choose a tool…')), ...next.map(t => h('option', { value: t.id }, t.name)))));
   }
   if (res.length > 1) box.append(h('div', { class: 'res-row' }, h('div', { class: 'n' }, `${res.length} files`), h('div', { class: 'res-act' },
-    h('button', { type: 'button', class: 'btn primary', onclick: async e => { const b = e.target; b.disabled = true; b.textContent = 'Zipping…'; try { saveAs(await makeZip(res), (tool.id) + '.zip'); } finally { b.disabled = false; b.textContent = '⬇ Download all (ZIP)'; } } }, '⬇ Download all (ZIP)'))));
+    h('button', { type: 'button', class: 'btn primary', onclick: async e => { const b = e.target; b.disabled = true; b.textContent = 'Zipping…'; try { saveAs(await makeZip(res), (tool.id) + '.zip'); } finally { b.disabled = false; b.textContent = '⬇ Download all (ZIP)'; } } }, tr('⬇ Download all (ZIP)')))));
   box.hidden = false; box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && tool && !$('#view-tool').hidden && !el.actions.hidden) { e.preventDefault(); el.run.click(); } });
+
+/* before / after quality comparison (page by page) */
+function comparePanel(r) {
+  const cs = 'max-width:100%;border:1px solid var(--line);border-radius:8px;background:#fff', A = h('canvas', { style: cs }), B = h('canvas', { style: cs }), lab = h('span', { class: 'sub' }); let docA, docB, n = 1;
+  async function show() {
+    try {
+      docA ??= await openPdfjs(r.orig); docB ??= await pdfjsLib.getDocument({ data: new Uint8Array(await r.blob.arrayBuffer()) }).promise; n = Math.max(1, Math.min(n, docA.numPages, docB.numPages));
+      for (const [d, c] of [[docA, A], [docB, B]]) { const src = await renderPage(d, n, 1.2); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0); }
+      lab.textContent = `Page ${n} / ${Math.min(docA.numPages, docB.numPages)}`;
+    } catch (e) { lab.textContent = 'Could not render the comparison: ' + e.message; }
+  }
+  show();
+  return h('div', { style: 'margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface2)' },
+    h('div', { class: 'toolbar' }, h('button', { type: 'button', class: 'mini', onclick: () => { n--; show(); } }, '◀'), lab, h('button', { type: 'button', class: 'mini', onclick: () => { n++; show(); } }, '▶')),
+    h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px' }, h('div', {}, h('div', { class: 'sub' }, `Original · ${fmtSize(r.compareTo)}`), A), h('div', {}, h('div', { class: 'sub' }, `Result · ${fmtSize(r.blob.size)}`), B)));
+}
 
 /* ---------- router ---------- */
 function route() {
@@ -264,7 +287,7 @@ function route() {
   views.tool.hidden = false; openTool(t);
 }
 window.addEventListener('hashchange', route);
-renderTabs(); renderGrid(); route();
+applyI18n(); renderTabs(); renderGrid(); route();
 /* offline support: cache the app shell and the CDN libraries after first use */
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   navigator.serviceWorker.register('sw.js').catch(() => { /* offline mode unavailable */ });

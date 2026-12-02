@@ -393,7 +393,7 @@ const TOOLS = [
       ['Title', 'Author', 'Subject', 'Keywords', 'Creator', 'Producer'].forEach(k => doc['set' + k](k === 'Keywords' ? [] : ''));
       blob = pdfBlob(await doc.save({ useObjectStreams: true, addDefaultPage: false }));
     } else blob = await rebuildRaster(f, { scale: opts.level === 'medium' ? 1.5 : 1, quality: opts.level === 'medium' ? 0.72 : 0.5, progress });
-    return [{ name: baseName(f.name) + '-compressed.pdf', blob, compareTo: f.size }];
+    return [{ name: baseName(f.name) + '-compressed.pdf', blob, compareTo: f.size, orig: f }];
   },
 },
 {

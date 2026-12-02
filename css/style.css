@@ -25,6 +25,8 @@ a{color:var(--accent)}
 .top-nav{display:flex;align-items:center;gap:6px}
 .top-nav a{color:var(--muted);text-decoration:none;padding:8px 12px;border-radius:10px;font-weight:500;font-size:.95rem}
 .top-nav a:hover{background:var(--surface2);color:var(--text)}
+.langsel{width:auto;max-width:120px;padding:7px 8px;border-radius:10px;font-size:.85rem}
+[dir=rtl] .top-in,[dir=rtl] .tool-head{flex-direction:row-reverse}
 .icon-btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;width:38px;height:38px;cursor:pointer;font-size:1rem}
 
 .hero{padding:64px 0 36px;text-align:center;background:radial-gradient(900px 300px at 50% -10%,var(--accent-soft),transparent)}

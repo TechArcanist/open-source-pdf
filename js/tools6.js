@@ -399,8 +399,10 @@ SA({
 );
 
 /* ---------- scanner helpers: perspective warp + clean-up ---------- */
-function warpQuad(src, c, maxDim = 2200) {
-  const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), W0 = (d(c[0], c[1]) + d(c[3], c[2])) / 2, H0 = (d(c[0], c[3]) + d(c[1], c[2])) / 2, k = Math.min(1, maxDim / Math.max(W0, H0)), w = Math.max(2, Math.round(W0 * k)), hh = Math.max(2, Math.round(H0 * k));
+function warpQuad(src, c, maxDim = 2200, ratio = 0) {
+  const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]); let W0 = (d(c[0], c[1]) + d(c[3], c[2])) / 2, H0 = (d(c[0], c[3]) + d(c[1], c[2])) / 2;
+  if (ratio) { const area = W0 * H0; W0 = Math.sqrt(area * ratio); H0 = W0 / ratio; }   // force an output shape (A4, square, card…) with the same pixel count
+  const k = Math.min(1, maxDim / Math.max(W0, H0)), w = Math.max(2, Math.round(W0 * k)), hh = Math.max(2, Math.round(H0 * k));
   const sc = document.createElement('canvas'); sc.width = src.width; sc.height = src.height; const sx = sc.getContext('2d', { willReadFrequently: true }); sx.drawImage(src, 0, 0); const sd = sx.getImageData(0, 0, sc.width, sc.height).data, SW = sc.width, SH = sc.height;
   const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = c, dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3, dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3;
   let g = 0, hh2 = 0, a, b, cc = x0, dd, e, f = y0;
