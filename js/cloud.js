@@ -6,7 +6,7 @@
 
 const GH_APP = { slug: 'open-source-pdf-cloud', clientId: 'Iv23liFirotf22U8tL8J' };   // github.com/apps/open-source-pdf-cloud
 const AUTH_URL = 'https://open-source-pdf-cloud.netlify.app/.netlify/functions/gh-auth';   // netlify/functions/gh-auth.mjs
-const SIGNIN_HOSTS = ['techarcanist.com'];          // hostnames allowed to start sign-in
+const SIGNIN_HOSTS = ['pdf.techarcanist.com'];      // hostnames allowed to start sign-in
 const CLOUD_DIR = 'open-source-pdf';
 
 const kv = {
