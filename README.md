@@ -3,11 +3,12 @@
 Free, private PDF tools that run **entirely in your browser** — no uploads, no sign-up, no limits, no watermarks.
 A static site (plain HTML/CSS/JS, no build step) that you can host on GitHub Pages.
 
-## Tools (88)
+## Tools (98)
 
 | Category | Tools |
 |---|---|
 | **AI (free, on-device)** | **AI Writing Assistant** (summarize, simplify, rewrite, grammar, key points, action items) · **Ask Your PDF** (semantic search + extractive or written answers with page sources) · **AI Translator** (15+ languages, Opus-MT) · **AI Background Remover** (RMBG) · **AI Speech to Text** (Whisper, SRT/VTT, microphone) · **Auto-Redact Personal Data** (regex + AI name/org/place detection) |
+| **Newest** | **Sign PDF** (draw / type / upload, click to place, initials on every page, dates) · **Crop PDF** (draw the area) · **Add bookmarks / table of contents** · **Add links** (auto-link URLs & e-mails, phrase → URL/page) · **Create fillable form** · **Extract table** (draw a box → Excel/CSV) · **PDF viewer** (search, zoom, night mode) · **Document scanner** (4-corner perspective fix → PDF) · **EPUB ⇄ PDF** · **Invoice/receipt data extractor** · **AI image alt-text** · **Edit existing text** in the visual editor · **“Keep going”**: send any PDF result straight into another tool · remembered settings · Ctrl+Enter to run |
 | **Organize** | Merge · Split · Split by file size · Remove / Extract pages · Remove blank pages · Organize (drag & drop thumbnails) · Rotate · Crop · Reverse · Resize · Multiple pages per sheet · Insert PDF into PDF · Alternate & Mix (front/back scans) · Split pages in half (book scans) · Make booklet · Add margins / note space |
 | **Optimize** | Compress (light / medium / strong / target size) · Repair · OCR (16 languages) · Grayscale · Scan cleanup & night mode · Flatten forms · Edit metadata |
 | **Convert to PDF** | Image (incl. SVG) · Scan (camera) · Text · Word · Excel/CSV · HTML · Markdown |
@@ -73,6 +74,7 @@ js/tools2.js   advanced tools (compare, Bates, forms, QR, booklet, summarize…)
 js/tools3.js   QR/barcode generator & scanner, signature maker, image tools
 js/tools4.js   text & office tools (counter, JSON, invoice, resume, markdown, TTS…)
 js/tools5.js   on-device AI tools (Transformers.js) + image edit, hash, lorem
+js/tools6.js   visual tools (sign, crop, forms, tables, scanner), bookmarks, links, viewer, EPUB, data extraction
 sw.js          service worker (offline support)
 js/app.js      router, home grid, upload/options/results UI
 ```
@@ -106,7 +108,8 @@ Be realistic about quality: these are *small* models. Translation (Opus-MT), sea
 - PDF → Word/Excel/HTML extract text and simple layout; complex multi-column designs may need clean-up. Scanned PDFs need OCR first.
 - Word/Excel/HTML → PDF has an *image-based* mode (exact look) and a *print* mode (selectable text via the browser's “Save as PDF”).
 - Searchable-PDF OCR output supports Latin-script languages; other scripts export as text.
-- Not included (can't be done reliably client-side): PDF/A conversion, PowerPoint → PDF, digital certificate signatures.
+- Not included: PDF/A conversion, PowerPoint → PDF, certificate-based **digital signatures** (the signature tools place a visible signature image, like signing on paper), handwriting recognition, automatic page-edge detection in the scanner (you drag the four corners), and a full interface translation.
+- “Edit existing text” covers the old text with the page background and types the new text in a standard font — it does not edit the original font data.
 
 ## License
 

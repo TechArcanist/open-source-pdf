@@ -673,12 +673,7 @@ const TOOLS = [
     const num = s => /^-?[\d,]+(\.\d+)?$/.test(s) && /\d/.test(s) ? Number(s.replace(/,/g, '')) : s;
     for (let i = 1; i <= doc.numPages; i++) {
       const aoa = (await pageLines(await doc.getPage(i))).map(r => {
-        const cells = []; let cur = null;
-        for (const it of r.items) {
-          if (cur && it.x - cur.end <= +opts.gap * (r.h / 10)) { cur.s += (it.x - cur.end > r.h * .15 && !/\s$/.test(cur.s) ? ' ' : '') + it.str; cur.end = it.x + it.w; }
-          else { if (cur) cells.push(cur.s.trim()); cur = { s: it.str, end: it.x + it.w }; }
-        }
-        if (cur) cells.push(cur.s.trim());
+        const cells = rowToCells(r, +opts.gap);
         return cells.map(num);
       });
       rows += aoa.length;
@@ -1013,7 +1008,7 @@ async function editorUI(ctx, root) {
     h('button', { type: 'button', class: 'mini', style: 'padding:0 12px', onclick: () => pad.clearPad() }, 'Clear')));
   const undo = () => { const L = S.anns[S.page]; if (L?.length) { L.pop(); redraw(); } };
   const bar = h('div', { class: 'toolbar' },
-    tb('text', 'T Text', 'Add text'), tb('rect', '▭ Box', 'Highlight / whiteout / redact'), rectSel, tb('draw', '✏ Draw', 'Freehand draw'),
+    tb('text', 'T Text', 'Add text'), tb('edit', '✎ Edit text', 'Click existing text on the page to change it'), tb('rect', '▭ Box', 'Highlight / whiteout / redact'), rectSel, tb('draw', '✏ Draw', 'Freehand draw'),
     tb('image', '🖼 Image', 'Place an image'), h('button', { type: 'button', class: 'mini', title: 'Choose image…', onclick: () => imgFile.click() }, '…'),
     h('button', { type: 'button', class: 'mini', title: 'Draw a signature', onclick: () => { sigBox.hidden = !sigBox.hidden; } }, '✍ Sign'),
     tb('delete', '🗑 Erase', 'Click an item to delete it'), h('button', { type: 'button', class: 'mini', onclick: undo }, '↶ Undo'),
@@ -1040,6 +1035,7 @@ async function editorUI(ctx, root) {
   ov.addEventListener('pointerdown', e => {
     if (e.button) return; const [x, y] = pos(e);
     if (S.tool === 'text') { textInput(x, y); e.preventDefault(); return; }
+    if (S.tool === 'edit') { editExisting(x, y); e.preventDefault(); return; }
     if (S.tool === 'image') { if (!S.img) { imgFile.click(); return; } const w = fw * S.imgW / 100, hh = w * S.img.h / S.img.w; add({ type: 'image', x: x - w / 2, y: y - hh / 2, w, h: hh, img: S.img }); return; }
     if (S.tool === 'delete') { const L = S.anns[S.page] || []; for (let i = L.length - 1; i >= 0; i--) if (hit(L[i], x, y)) { L.splice(i, 1); redraw(); break; } return; }
     ov.setPointerCapture(e.pointerId); drag = { x, y, pts: [[x, y]] };
@@ -1056,12 +1052,23 @@ async function editorUI(ctx, root) {
     else redraw();
   };
   ov.addEventListener('pointerup', finish); ov.addEventListener('pointercancel', () => { drag = null; redraw(); });
-  function textInput(x, y) {
-    const r = ov.getBoundingClientRect(), k = r.width / ov.width, sizePx = S.size * S.scale * k;
-    const inp = h('textarea', { class: 'ed-in', rows: 1, style: `left:${x * S.scale * k + 12}px;top:${y * S.scale * k + 12}px;font-size:${sizePx}px;color:${S.color};height:${sizePx * 1.3}px;width:200px;min-height:0;resize:both;overflow:hidden` });
-    stage.append(inp); inp.focus(); let done = false;
-    const commit = () => { if (done) return; done = true; const t = inp.value; inp.remove(); if (t.trim()) add({ type: 'text', x, y, text: t, size: S.size, color: S.color }); };
-    inp.addEventListener('blur', commit); inp.addEventListener('keydown', e => { if (e.key === 'Escape') { inp.value = ''; commit(); } if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); commit(); } });
+  function textInput(x, y, o = {}) {
+    const r = ov.getBoundingClientRect(), k = r.width / ov.width, size = o.size ?? S.size, color = o.color ?? S.color, sizePx = size * S.scale * k;
+    const inp = h('textarea', { class: 'ed-in', rows: 1, style: `left:${x * S.scale * k + 12}px;top:${y * S.scale * k + 12}px;font-size:${sizePx}px;color:${color};height:${sizePx * 1.3}px;width:${Math.max(200, (o.w || 0) * S.scale * k + 20)}px;min-height:0;resize:both;overflow:hidden` });
+    inp.value = o.initial || ''; stage.append(inp); inp.focus(); inp.select(); let done = false;
+    const commit = () => { if (done) return; done = true; const t = inp.value; inp.remove(); if (o.cover && t === o.initial) return; if (o.cover) add({ type: 'rect', ...o.cover, opacity: 1 }); if (t.trim()) add({ type: 'text', x, y, text: t, size, color }); };
+    inp.addEventListener('blur', commit); inp.addEventListener('keydown', e => { if (e.key === 'Escape') { inp.value = o.initial || ''; commit(); } if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); commit(); } });
+  }
+  /* click existing PDF text: cover it with the page background colour and type the replacement on top */
+  async function editExisting(x, y) {
+    const pg = await doc.getPage(S.page), vp1 = pg.getViewport({ scale: 1 }), tc = await pg.getTextContent();
+    const it = tc.items.find(i => { if (!i.str.trim()) return false; const sz = Math.hypot(i.transform[2], i.transform[3]), bx = i.transform[4], by = vp1.height - i.transform[5] - sz * 0.85; return x >= bx - 2 && x <= bx + i.width + 2 && y >= by - 2 && y <= by + sz * 1.2 + 2; });
+    if (!it) return toast('No text here — click directly on a word of the original text.');
+    const sz = Math.hypot(it.transform[2], it.transform[3]), bx = it.transform[4], by = vp1.height - it.transform[5] - sz * 0.85, bw = it.width, bh = sz * 1.2, bctx = base.getContext('2d', { willReadFrequently: true });
+    const px = (v) => Math.max(0, Math.round(v * S.scale)), d = bctx.getImageData(px(bx), px(by), Math.max(1, px(bw)), Math.max(1, px(bh))).data;
+    let dark = [0, 0, 0], min = 999; for (let i = 0; i < d.length; i += 4) { const l = d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11; if (l < min) { min = l; dark = [d[i], d[i + 1], d[i + 2]]; } }
+    const bg = bctx.getImageData(Math.max(0, px(bx) - 3), px(by + bh / 2), 1, 1).data, hex = c => '#' + [...c].slice(0, 3).map(v => v.toString(16).padStart(2, '0')).join('');
+    textInput(bx, by, { initial: it.str, size: Math.round(sz * 10) / 10, color: min < 140 ? hex(dark) : '#000000', w: bw, cover: { x: bx - 1.5, y: by - 1, w: bw + 3, h: bh + 2, color: hex(bg) } });
   }
   function hit(a, x, y) {
     if (a.type === 'text') { const m = measure(a, S.scale); return x >= a.x && x <= a.x + m.w && y >= a.y && y <= a.y + m.h; }

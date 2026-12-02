@@ -149,11 +149,11 @@ async function renderPage(doc, num, scale = 1.5, { bg = '#fff' } = {}) {
   return c;
 }
 /* group text items into lines: [{y, h, items:[{x,w,str}]}] top-to-bottom */
-async function pageLines(page) {
+async function pageLines(page, keep) {
   const tc = await page.getTextContent();
   const rows = [];
   for (const it of tc.items) {
-    if (!it.str) continue;
+    if (!it.str || (keep && !keep(it))) continue;
     const x = it.transform[4], y = it.transform[5], fs = Math.abs(it.transform[3]) || it.height || 10;
     let row = rows.find(r => Math.abs(r.y - y) < Math.max(2, fs * 0.35));
     if (!row) rows.push(row = { y, h: fs, items: [] });
@@ -163,6 +163,17 @@ async function pageLines(page) {
   rows.sort((a, b) => b.y - a.y);
   rows.forEach(r => r.items.sort((a, b) => a.x - b.x));
   return rows.filter(r => r.items.some(i => i.str.trim()));
+}
+/* split a text row into table cells; PDF.js inserts wide whitespace-only items between columns, so those count as gaps */
+function rowToCells(row, gap) {
+  const thr = gap * (row.h / 10), cells = []; let cur = null, brk = false;
+  for (const it of row.items) {
+    if (!it.str.trim()) { if (it.w > thr) brk = true; else if (cur && !/\s$/.test(cur.s)) cur.s += ' '; continue; }
+    if (cur && !brk && it.x - cur.end <= thr) { cur.s += (it.x - cur.end > row.h * .15 && !/\s$/.test(cur.s) ? ' ' : '') + it.str; cur.end = it.x + it.w; }
+    else { if (cur) cells.push(cur.s.trim()); cur = { s: it.str, end: it.x + it.w }; }
+    brk = false;
+  }
+  if (cur) cells.push(cur.s.trim()); return cells;
 }
 function lineText(row) {
   let s = '', prev = null;
@@ -221,14 +232,10 @@ async function htmlToPdfImage(html, { size = 'a4', marginMm = 12, landscape = fa
     await new Promise(r => setTimeout(r, 150));
     const imgs = [...wrap.querySelectorAll('img')];
     await Promise.all(imgs.map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
-    const canvas = await html2canvas(wrap.querySelector('.osp-doc'),{ scale: 2, backgroundColor: '#fff', useCORS: true, logging: false });
-    const sliceH = Math.floor(canvas.width * (ph / pw));
-    const pages = Math.max(1, Math.ceil(canvas.height / sliceH));
+    const target = wrap.querySelector('.osp-doc'), pageH = Math.round(px * (ph / pw)), pages = Math.max(1, Math.ceil(target.scrollHeight / pageH));
     const out = await PDFLib.PDFDocument.create();
-    for (let i = 0; i < pages; i++) {
-      const c = document.createElement('canvas'); c.width = canvas.width; c.height = sliceH;
-      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
-      x.drawImage(canvas, 0, i * sliceH, canvas.width, sliceH, 0, 0, c.width, sliceH);
+    for (let i = 0; i < pages; i++) { // render one page-sized window at a time so very long documents never hit canvas size limits
+      const c = await html2canvas(target, { scale: 2, backgroundColor: '#fff', useCORS: true, logging: false, y: i * pageH, height: pageH, windowWidth: px });
       const img = await out.embedJpg(await blobBytes(await canvasBlob(c, 'image/jpeg', 0.92)));
       out.addPage([pw, ph]).drawImage(img, { x: 0, y: 0, width: pw, height: ph });
       progress && progress((i + 1) / pages, `Page ${i + 1} of ${pages}`);

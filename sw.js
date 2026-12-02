@@ -1,6 +1,6 @@
 /* Open Source PDF service worker: offline app shell + cached CDN libraries */
-const VERSION = 'osp-v5';
-const SHELL = ['./', 'index.html', 'css/style.css', 'js/core.js', 'js/tools.js', 'js/tools2.js', 'js/tools3.js', 'js/tools4.js', 'js/tools5.js', 'js/app.js', 'manifest.json', 'icon.svg'];
+const VERSION = 'osp-v6';
+const SHELL = ['./', 'index.html', 'css/style.css', 'js/core.js', 'js/tools.js', 'js/tools2.js', 'js/tools3.js', 'js/tools4.js', 'js/tools5.js', 'js/tools6.js', 'js/app.js', 'manifest.json', 'icon.svg'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
