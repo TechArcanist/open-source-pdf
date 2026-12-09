@@ -113,8 +113,11 @@ TOOLS.push(
   async run({ files, opts, progress, ...ctx }) {
     const doc = await openPdfjs(files[0]), blanks = [];
     for (let i = 1; i <= doc.numPages; i++) {
-      const c = await renderPage(doc, i, 0.3), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let ink = 0;
-      for (let k = 0; k < d.length; k += 4) if (d[k] * .299 + d[k + 1] * .587 + d[k + 2] * .114 < 225) ink++;
+      // a page with real text is never blank, even if it is just one short line
+      const txt = (await (await doc.getPage(i)).getTextContent()).items.map(t => t.str).join('').replace(/\s/g, '');
+      if (txt.length >= 3 && +opts.sens < 0.02) { progress(i / doc.numPages, `Checking page ${i} of ${doc.numPages}`); continue; }
+      const c = await renderPage(doc, i, 0.6), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let ink = 0;
+      for (let k = 0; k < d.length; k += 4) if (d[k] * .299 + d[k + 1] * .587 + d[k + 2] * .114 < 235) ink++;
       if (ink / (d.length / 4) < +opts.sens) blanks.push(i - 1);
       progress(i / doc.numPages, `Checking page ${i} of ${doc.numPages}`);
     }
@@ -243,10 +246,11 @@ TOOLS.push(
     const doc = await loadDoc(files[0]), font = await doc.embedFont(PDFLib.StandardFonts.CourierBold), idx = parseRange(opts.pages, doc.getPageCount()), size = +opts.size;
     let n = +opts.start;
     idx.forEach(i => {
-      const p = doc.getPage(i), t = safeText(font, opts.prefix + String(n++).padStart(+opts.digits, '0') + opts.suffix), { width: W, height: H } = p.getSize(), w = font.widthOfTextAtSize(t, size);
+      const p = doc.getPage(i), t = safeText(font, opts.prefix + String(n++).padStart(+opts.digits, '0') + opts.suffix), { width: W, height: H } = viewSize(p), w = font.widthOfTextAtSize(t, size);
       const [v, hz] = opts.pos.split('-'), x = hz === 'left' ? 28 : hz === 'right' ? W - 28 - w : (W - w) / 2, y = v === 'top' ? H - 28 - size : 28;
+      viewOn(p);
       if (opts.box) p.drawRectangle({ x: x - 3, y: y - 3, width: w + 6, height: size + 6, color: PDFLib.rgb(1, 1, 1), opacity: .9 });
-      p.drawText(t, { x, y, size, font, color: hexRgb(opts.color) });
+      p.drawText(t, { x, y, size, font, color: hexRgb(opts.color) }); viewOff(p);
     });
     return [{ name: baseName(files[0].name) + '-bates.pdf', blob: pdfBlob(await doc.save()) }];
   },
@@ -267,13 +271,14 @@ TOOLS.push(
     const doc = files.length ? await loadDoc(files[0]) : await PDFLib.PDFDocument.create(); if (!files.length) doc.addPage(PAGE_SIZES.a4);
     const idx = files.length ? parseRange(opts.pages, doc.getPageCount()) : [0], quiet = 2, ms = size / (cnt + 2 * quiet);
     idx.forEach(i => {
-      const p = doc.getPage(i), { width: W, height: H } = p.getSize(), [v, hz] = opts.pos.split('-'), m = 28;
+      const p = doc.getPage(i), { width: W, height: H } = viewSize(p), [v, hz] = opts.pos.split('-'), m = 28; viewOn(p);
       const x0 = files.length ? (hz === 'left' ? m : hz === 'right' ? W - m - size : (W - size) / 2) : (W - size * 2) / 2, y0 = files.length ? (v === 'top' ? H - m - size : v === 'middle' ? (H - size) / 2 : m) : (H - size * 2) / 2 + size;
       const S = files.length ? size : size * 2, mod = S / (cnt + 2 * quiet);
       p.drawRectangle({ x: x0, y: y0, width: S, height: S, color: PDFLib.rgb(1, 1, 1) });
       for (let r = 0; r < cnt; r++) for (let c = 0; c < cnt; c++) if (qr.isDark(r, c)) p.drawRectangle({ x: x0 + (c + quiet) * mod, y: y0 + S - (r + quiet + 1) * mod, width: mod + .15, height: mod + .15, color: PDFLib.rgb(0, 0, 0) });
+      viewOff(p);
     });
-    const res = [{ name: files.length ? baseName(files[0].name) + '-qr.pdf' : 'qr-code.pdf', blob: pdfBlob(await doc.save()) }];
+    const res =[{ name: files.length ? baseName(files[0].name) + '-qr.pdf' : 'qr-code.pdf', blob: pdfBlob(await doc.save()) }];
     if (opts.png) { const k = 12, c = document.createElement('canvas'); c.width = c.height = (cnt + 8) * k; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#000'; for (let r = 0; r < cnt; r++) for (let cc = 0; cc < cnt; cc++) if (qr.isDark(r, cc)) x.fillRect((cc + 4) * k, (r + 4) * k, k, k); res.push({ name: 'qr-code.png', blob: await canvasBlob(c) }); }
     return res;
   },
@@ -289,17 +294,17 @@ TOOLS.push(
   ],
   async run({ files, opts, progress, ...ctx }) {
     const terms = opts.words.split('\n').map(s => s.trim()).filter(Boolean); if (!terms.length) throw new Error('Enter at least one word or phrase.');
-    const rx = terms.map(t => new RegExp(opts.regex ? t : t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), opts.cs ? 'g' : 'gi'));
     const pj = await openPdfjs(files[0]), doc = await loadDoc(files[0]), color = hexRgb(opts.color); let hits = 0;
     for (let i = 1; i <= pj.numPages; i++) {
       const tc = await (await pj.getPage(i)).getTextContent(), page = doc.getPage(i - 1);
-      for (const it of tc.items) {
-        if (!it.str) continue; const len = it.str.length, size = Math.hypot(it.transform[2], it.transform[3]);
-        for (const r of rx) { r.lastIndex = 0; let m; while ((m = r.exec(it.str)) && m[0]) {
-          const x = it.transform[4] + it.width * m.index / len, w = it.width * m[0].length / len, y = it.transform[5]; hits++;
+      for (const parts of matchRanges(tc, terms, { regex: opts.regex, cs: opts.cs })) {   // finds phrases that wrap over several lines too
+        hits++;
+        for (const [k, [la, lb]] of parts) {
+          const it = tc.items[k], len = [...it.str].length || 1, size = Math.hypot(it.transform[2], it.transform[3]) || 10;
+          const x = it.transform[4] + it.width * la / len, w = it.width * (lb - la) / len, y = it.transform[5];
           if (opts.style === 'highlight') page.drawRectangle({ x, y: y - size * .2, width: w, height: size * 1.0, color, opacity: .4 });
           else page.drawLine({ start: { x, y: opts.style === 'underline' ? y - size * .12 : y + size * .3 }, end: { x: x + w, y: opts.style === 'underline' ? y - size * .12 : y + size * .3 }, thickness: Math.max(.8, size / 14), color });
-        } }
+        }
       }
       progress(i / pj.numPages, `Page ${i} of ${pj.numPages}`);
     }
@@ -324,12 +329,13 @@ TOOLS.push(
     const dateTxt = opts.date ? new Date().toLocaleDateString() : '', ds = size * .32;
     const tw = font.widthOfTextAtSize(text, size), bw = tw + pad * 2, bh = size + pad * 2 + (dateTxt ? ds * 1.4 : 0), a = opts.rot * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
     parseRange(opts.pages, doc.getPageCount()).forEach(i => {
-      const p = doc.getPage(i), { width: W, height: H } = p.getSize(), [v, hz] = opts.pos.split('-'), m = 40 + Math.max(bw, bh) * .25;
+      const p = doc.getPage(i), { width: W, height: H } = viewSize(p), [v, hz] = opts.pos.split('-'), m = 40 + Math.max(bw, bh) * .25; viewOn(p);
       const cx = hz === 'left' ? m + bw / 2 : hz === 'right' ? W - m - bw / 2 : W / 2, cy = v === 'top' ? H - m - bh / 2 : v === 'bottom' ? m + bh / 2 : H / 2;
       const ox = cx - (bw / 2) * c + (bh / 2) * s, oy = cy - (bw / 2) * s - (bh / 2) * c, W2 = (lx, ly) => ({ x: ox + lx * c - ly * s, y: oy + lx * s + ly * c });
       p.drawRectangle({ x: ox, y: oy, width: bw, height: bh, borderColor: color, borderWidth: line, rotate: PDFLib.degrees(opts.rot), opacity: .9, borderOpacity: .9 });
       p.drawText(text, { ...W2(pad, pad + size * .2 + (dateTxt ? ds * 1.4 : 0)), size, font, color, rotate: PDFLib.degrees(opts.rot), opacity: .9 });
       if (dateTxt) p.drawText(dateTxt, { ...W2(pad, pad * .7), size: ds, font: reg, color, rotate: PDFLib.degrees(opts.rot), opacity: .9 });
+      viewOff(p);
     });
     return [{ name: baseName(files[0].name) + '-stamped.pdf', blob: pdfBlob(await doc.save()) }];
   },

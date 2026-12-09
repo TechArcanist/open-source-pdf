@@ -82,8 +82,9 @@ replaceTool({
     const doc = await loadDoc(files[0]), font = await doc.embedFont(PDFLib.StandardFonts.Helvetica), cache = new Map();
     for (const p of S.places) {
       let img = cache.get(p.cv); if (!img) cache.set(p.cv, img = await doc.embedPng(await blobBytes(await canvasBlob(p.cv))));
-      const pg = doc.getPage(p.page - 1), H = pg.getSize().height; pg.drawImage(img, { x: p.x, y: H - p.y - p.h, width: p.w, height: p.h });
+      const pg = doc.getPage(p.page - 1), H = viewSize(pg).height; viewOn(pg); pg.drawImage(img, { x: p.x, y: H - p.y - p.h, width: p.w, height: p.h });
       if (S.date) pg.drawText(new Date().toLocaleDateString(), { x: p.x, y: H - p.y - p.h - 11, size: 9, font, color: PDFLib.rgb(.3, .3, .3) });
+      viewOff(pg);
     }
     return [{ name: baseName(files[0].name) + '-signed.pdf', blob: pdfBlob(await doc.save()) }];
   },
@@ -109,7 +110,7 @@ replaceTool({
     if (opts.mode === 'visual' && !S.rect) throw new Error('Drag a box on the preview to choose the area to keep.');
     pages.forEach(i => {
       const p = doc.getPage(i), { x, y, width, height } = p.getMediaBox();
-      if (opts.mode === 'visual') { const r = S.rect; p.setCropBox(x + r.fx * width, y + (1 - r.fy - r.fh) * height, r.fw * width, r.fh * height); }
+      if (opts.mode === 'visual') { const r = S.rect, vs = viewSize(p), q = vpRect(p, r.fx * vs.width, r.fy * vs.height, r.fw * vs.width, r.fh * vs.height); p.setCropBox(x + q.x, y + q.y, q.width, q.height); }
       else { const l = opts.left * MM, rr = opts.right * MM, t = opts.top * MM, b = opts.bottom * MM; if (l + rr >= width || t + b >= height) throw new Error('Crop is larger than the page.'); p.setCropBox(x + l, y + b, width - l - rr, height - t - b); }
     });
     return [{ name: baseName(files[0].name) + '-cropped.pdf', blob: pdfBlob(await doc.save()) }];
@@ -206,7 +207,7 @@ TOOLS.push(
     if (!S.fields.length) throw new Error('Drag at least one field onto the page.');
     const doc = await loadDoc(files[0]), form = doc.getForm(), P = PDFLib, used = new Set(), groups = {}, bc = P.rgb(.25, .3, .75);
     for (const f of S.fields) {
-      const pg = doc.getPage(f.page - 1), H = pg.getSize().height, base = { x: f.r.x, y: H - f.r.y - f.r.h, width: f.r.w, height: f.r.h, borderWidth: 1, borderColor: bc };
+      const pg = doc.getPage(f.page - 1), base = { ...vpRect(pg, f.r.x, f.r.y, f.r.w, f.r.h), borderWidth: 1, borderColor: bc };
       let nm = f.name; if (f.type !== 'radio') { let k = 2; while (used.has(nm)) nm = `${f.name}_${k++}`; used.add(nm); }
       if (f.type === 'text' || f.type === 'multiline') { const t = form.createTextField(nm); if (f.type === 'multiline') t.enableMultiline(); t.addToPage(pg, base); }
       else if (f.type === 'checkbox') { const s = Math.min(f.r.w, f.r.h); form.createCheckBox(nm).addToPage(pg, { ...base, width: s, height: s }); }
@@ -232,9 +233,11 @@ TOOLS.push(
   },
   async run({ files, opts, state: S, progress, ...ctx }) {
     if (!S.sel) throw new Error('Drag a box around the table first.');
-    const doc = await openPdfjs(files[0]), pages = opts.scope === 'all' ? [...Array(doc.numPages).keys()].map(i => i + 1) : [S.sel.page], aoa = [], { r, H } = S.sel, y0 = H - r.y - r.h, y1 = H - r.y;
+    const doc = await openPdfjs(files[0]), pages = opts.scope === 'all' ? [...Array(doc.numPages).keys()].map(i => i + 1) : [S.sel.page], aoa = [], { r } = S.sel;
     for (let k = 0; k < pages.length; k++) {
-      const rows = await pageLines(await doc.getPage(pages[k]), it => { const cx = it.transform[4] + it.width / 2, cy = it.transform[5]; return cx >= r.x && cx <= r.x + r.w && cy >= y0 && cy <= y1; });
+      const pg = await doc.getPage(pages[k]), vp = pg.getViewport({ scale: 1 }), A = vp.convertToPdfPoint(r.x, r.y), B = vp.convertToPdfPoint(r.x + r.w, r.y + r.h);   // preview box -> PDF space (handles rotated pages)
+      const bx0 = Math.min(A[0], B[0]), bx1 = Math.max(A[0], B[0]), y0 = Math.min(A[1], B[1]), y1 = Math.max(A[1], B[1]);
+      const rows = await pageLines(pg, it => { const cx = it.transform[4] + it.width / 2, cy = it.transform[5]; return cx >= bx0 && cx <= bx1 && cy >= y0 && cy <= y1; });
       rows.forEach(row => { const cells = rowToCells(row, +opts.gap); aoa.push(cells.map(c => /^-?[\d,]+(\.\d+)?$/.test(c) && /\d/.test(c) ? Number(c.replace(/,/g, '')) : c)); });
       progress((k + 1) / pages.length, `Page ${pages[k]}`);
     }

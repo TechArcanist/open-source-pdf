@@ -12,18 +12,27 @@ const CAT_COLOR = { ai: '#8b5cf6', text: '#ca8a04', utility: '#e11d48', analyze:
 /* ---------- shared utilities ---------- */
 const hexRgb = hex => { const n = parseInt(hex.slice(1), 16); return PDFLib.rgb((n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255); };
 const loadDoc = async (item, extra) => { await lib('pdflib'); return PDFLib.PDFDocument.load(await item.bytes(), { ignoreEncryption: true, updateMetadata: false, ...extra }); };
+/* Pages that carry a /Rotate flag (very common in phone scans) are shown turned on screen, but PDF drawing uses the unturned page.
+   viewSize/viewOn/viewOff let tools draw in "what you see" coordinates (origin bottom-left of the displayed page); vpRect converts
+   a rectangle picked on the on-screen preview (origin top-left) into real PDF coordinates. */
+const pageRot = p => ((p.getRotation().angle % 360) + 360) % 360;
+const viewSize = p => { const { width, height } = p.getSize(); return pageRot(p) % 180 ? { width: height, height: width } : { width, height }; };
+const viewOn = p => { const r = pageRot(p); if (!r) return; const { width: W, height: H } = p.getSize(); p.pushOperators(PDFLib.pushGraphicsState(), PDFLib.concatTransformationMatrix(...(r === 90 ? [0, 1, -1, 0, W, 0] : r === 180 ? [-1, 0, 0, -1, W, H] : [0, -1, 1, 0, 0, H]))); };
+const viewOff = p => { if (pageRot(p)) p.pushOperators(PDFLib.popGraphicsState()); };
+const vpToPdf = (p, vx, vy) => { const { width: W, height: H } = p.getSize(), r = pageRot(p); return r === 90 ? [vy, vx] : r === 180 ? [W - vx, vy] : r === 270 ? [W - vy, H - vx] : [vx, H - vy]; };
+const vpRect = (p, x, y, w, h) => { const a = vpToPdf(p, x, y), b = vpToPdf(p, x + w, y + h); return { x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), width: Math.abs(a[0] - b[0]), height: Math.abs(a[1] - b[1]) }; };
 function safeText(font, text) {
   let set; try { set = new Set(font.getCharacterSet()); } catch { /* fall back to latin-1 */ }
   return [...text].map(c => { const cp = c.codePointAt(0); if (c === '\t') return '    '; if (c === '\n') return c; return (set ? set.has(cp) : cp < 256) ? c : '?'; }).join('');
 }
 const hasUnsafe = (font, text) => safeText(font, text).replace(/\n/g, '') !== text.replace(/\n/g, '').replace(/\t/g, '    ');
 function stampText(page, font, text, pos, size, color, margin) {
-  const { width, height } = page.getSize();
+  const { width, height } = viewSize(page);
   const w = font.widthOfTextAtSize(text, size);
   const [v, hz] = pos.split('-');
   const x = hz === 'left' ? margin : hz === 'right' ? width - margin - w : (width - w) / 2;
   const y = v === 'top' ? height - margin - size : margin;
-  page.drawText(text, { x, y, size, font, color });
+  viewOn(page); page.drawText(text, { x, y, size, font, color }); viewOff(page);
 }
 const POS6 = [['bottom-center', 'Bottom center'], ['bottom-right', 'Bottom right'], ['bottom-left', 'Bottom left'], ['top-center', 'Top center'], ['top-right', 'Top right'], ['top-left', 'Top left']];
 const PAGES_FIELD = (def = 'all', label = 'Pages') => ({ key: 'pages', label, type: 'text', default: def, help: 'e.g. 1-3, 5, 8-  ·  odd · even · last' });
@@ -774,11 +783,12 @@ const TOOLS = [
     } else throw new Error('Draw your signature or upload an image first.');
     const doc = await loadDoc(files[0]), img = await doc.embedPng(png), font = await doc.embedFont(PDFLib.StandardFonts.Helvetica);
     parseRange(opts.pages, doc.getPageCount()).forEach(i => {
-      const p = doc.getPage(i), { width: W, height: H } = p.getSize(), w = W * opts.width / 100, hh = w * aspect, m = 36;
+      const p = doc.getPage(i), { width: W, height: H } = viewSize(p), w = W * opts.width / 100, hh = w * aspect, m = 36;
       const [v, hz] = opts.pos.split('-');
       const x = hz === 'left' ? m : hz === 'right' ? W - m - w : (W - w) / 2, y = v === 'top' ? H - m - hh : v === 'middle' ? (H - hh) / 2 : m + (opts.date ? 14 : 0);
-      p.drawImage(img, { x, y, width: w, height: hh });
+      viewOn(p); p.drawImage(img, { x, y, width: w, height: hh });
       if (opts.date) p.drawText(new Date().toLocaleDateString(), { x, y: y - 12, size: 9, font, color: PDFLib.rgb(.3, .3, .3) });
+      viewOff(p);
     });
     return [{ name: baseName(files[0].name) + '-signed.pdf', blob: pdfBlob(await doc.save()) }];
   },
@@ -832,7 +842,7 @@ const TOOLS = [
     const text = img ? '' : safeText(font, opts.text), color = hexRgb(opts.color), op = opts.opacity / 100, rad = opts.rotate * Math.PI / 180, cos = Math.cos(rad), sin = Math.sin(rad);
     const pages = parseRange(opts.pages, doc.getPageCount());
     for (const i of pages) {
-      const p = doc.getPage(i), { width: W, height: H } = p.getSize();
+      const p = doc.getPage(i), { width: W, height: H } = viewSize(p); viewOn(p);
       const bw = img ? W * 0.5 : font.widthOfTextAtSize(text, opts.size), bh = img ? W * 0.5 * ia : opts.size;
       const place = (cx, cy) => {
         if (img) {
@@ -845,6 +855,7 @@ const TOOLS = [
       };
       if (opts.layout === 'center') place(W / 2, H / 2);
       else { const sx = bw * 1.5 + 30, sy = bh * 3 + 40; for (let y = 0, r = 0; y < H + sy; y += sy, r++) for (let x = (r % 2) * sx / 2; x < W + sx; x += sx) place(x, y); }
+      viewOff(p);
       if (opts.under) { /* pdf-lib appends; move the newly added content stream to the front so it sits behind the page */
         try { const arr = p.node.Contents(); if (arr && arr.size && arr.size() > 1) { const last = arr.get(arr.size() - 1); arr.remove(arr.size() - 1); arr.insert(0, last); } } catch { /* leave on top */ }
       }
@@ -863,24 +874,21 @@ const TOOLS = [
   async run({ files, opts, progress, ...ctx }) {
     const terms = opts.words.split('\n').map(s => s.trim()).filter(Boolean);
     if (!terms.length) throw new Error('Enter at least one word or phrase to redact.');
-    const rx = terms.map(t => new RegExp(opts.regex ? t : t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'));
     await lib('pdflib'); const doc = await openPdfjs(files[0]), out = await PDFLib.PDFDocument.create(); let hits = 0;
     for (let i = 1; i <= doc.numPages; i++) {
       const page = await doc.getPage(i), vp = page.getViewport({ scale: opts.dpi }), c = await renderPage(doc, i, +opts.dpi), x = c.getContext('2d');
       const tc = await page.getTextContent(); x.fillStyle = '#000'; const mx = document.createElement('canvas').getContext('2d');
-      for (const it of tc.items) {
-        if (!it.str) continue;
-        for (const r of rx) {
-          r.lastIndex = 0; let m;
-          while ((m = r.exec(it.str)) && m[0]) {
-            const size = Math.hypot(it.transform[2], it.transform[3]), fam = tc.styles[it.fontName]?.fontFamily || 'sans-serif';
-            mx.font = `100px ${fam}`; const full = mx.measureText(it.str).width || 1, a = it.width * mx.measureText(it.str.slice(0, m.index)).width / full, w = it.width * mx.measureText(m[0]).width / full;
-            const pad = Math.max(1.2, size * 0.12);   // safety margin so no partial glyphs peek out
-            const [x1, y1] = vp.convertToViewportPoint(it.transform[4] + a - pad, it.transform[5] - size * 0.25);
-            const [x2, y2] = vp.convertToViewportPoint(it.transform[4] + a + w + pad, it.transform[5] + size * 0.9);
-            x.fillRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1)); hits++;
-          }
+      const items = tc.items;
+      for (const parts of matchRanges(tc, terms, { regex: opts.regex })) {
+        for (const [k, [la, lb]] of parts) {
+          const it = items[k], size = Math.hypot(it.transform[2], it.transform[3]) || 10, fam = tc.styles[it.fontName]?.fontFamily || 'sans-serif', str = [...it.str].join('');
+          mx.font = `100px ${fam}`; const tot = mx.measureText(str).width || 1, a = it.width * mx.measureText(str.slice(0, la)).width / tot, w = it.width * mx.measureText(str.slice(la, lb)).width / tot;
+          const pad = Math.max(1.5, size * 0.15);   // safety margin so no partial glyphs peek out
+          const [x1, y1] = vp.convertToViewportPoint(it.transform[4] + (la === 0 ? -pad : a - pad / 2), it.transform[5] - size * 0.3);
+          const [x2, y2] = vp.convertToViewportPoint(it.transform[4] + (lb >= str.length ? it.width + pad : a + w + pad / 2), it.transform[5] + size * 0.95);
+          x.fillRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
         }
+        hits++;
       }
       const vp1 = page.getViewport({ scale: 1 }), img = await out.embedJpg(await blobBytes(await canvasBlob(c, 'image/jpeg', .9)));
       out.addPage([vp1.width, vp1.height]).drawImage(img, { x: 0, y: 0, width: vp1.width, height: vp1.height });
@@ -965,6 +973,23 @@ async function pdfToImages({ files, opts, progress }, fmt) {
   return res;
 }
 
+/* Finds phrases on a PDF.js text page across text fragments and line breaks. Plain terms ignore spacing, line breaks, curly quotes, ligatures and
+   (unless cs) case; a pasted multi-line paragraph is also tried as one phrase. Returns one Map per match: text fragment index -> [from, to) characters. */
+function matchRanges(tc, terms, { regex = false, cs = false } = {}) {
+  const norm = ch => { ch = ch.normalize('NFKC').replace(/[‘’‛]/g, "'").replace(/[“”]/g, '"').replace(/[‐-―−]/g, '-'); return cs ? ch : ch.toLowerCase(); };
+  const squash = s => [...s].filter(ch => !/\s/.test(ch)).map(norm).join('');
+  const items = tc.items; let full = ''; const owner = [], start = [];
+  items.forEach((it, k) => { start[k] = full.length; for (const ch of it.str) { full += ch; owner.push(k); } if (it.hasEOL) { full += '\n'; owner.push(-1); } else if (it.str && k < items.length - 1) { full += ' '; owner.push(-1); } });
+  const ranges = [];
+  if (regex) for (const t of terms) { const r = new RegExp(t, cs ? 'g' : 'gi'); let m; while ((m = r.exec(full))) { if (m[0]) ranges.push([m.index, m.index + m[0].length]); else r.lastIndex++; } }
+  else {
+    const sqTerms = [...new Set([...terms, ...(terms.length > 1 ? [terms.join(' ')] : [])])].map(squash).filter(Boolean);
+    let sq = ''; const sqMap = [];
+    for (let p = 0; p < full.length; p++) { if (/\s/.test(full[p])) continue; for (const ch of norm(full[p])) { sq += ch; sqMap.push(p); } }
+    for (const t of sqTerms) for (let at = sq.indexOf(t); at >= 0; at = sq.indexOf(t, at + 1)) ranges.push([sqMap[at], sqMap[at + t.length - 1] + 1]);
+  }
+  return ranges.map(([s, e]) => { const parts = new Map(); for (let p = s; p < e; p++) { const k = owner[p]; if (k < 0) continue; const loc = p - start[k], q = parts.get(k); if (!q) parts.set(k, [loc, loc + 1]); else q[1] = loc + 1; } return parts; });
+}
 async function stampPages(ctx, pnFmt, headerFooter) {
   const { files, opts } = ctx, doc = await loadDoc(files[0]), font = await doc.embedFont(PDFLib.StandardFonts.Helvetica), total = doc.getPageCount();
   const color = hexRgb(opts.color), name = baseName(files[0].name), date = new Date().toLocaleDateString();
@@ -1102,7 +1127,7 @@ async function editorSave({ files, opts, state: S, progress }) {
   }
   const doc = await loadDoc(files[0]), font = await doc.embedFont(PDFLib.StandardFonts.Helvetica), embedded = new Map();
   for (const k of pagesWith) {
-    const p = doc.getPage(+k - 1), { height: H } = p.getSize();
+    const p = doc.getPage(+k - 1), { height: H } = viewSize(p); viewOn(p);
     for (const a of S.anns[k]) {
       if (a.type === 'rect') p.drawRectangle({ x: a.x, y: H - a.y - a.h, width: a.w, height: a.h, color: hexRgb(a.color), opacity: a.opacity, borderWidth: 0 });
       else if (a.type === 'text') {
@@ -1115,6 +1140,7 @@ async function editorSave({ files, opts, state: S, progress }) {
         p.drawImage(im, { x: a.x, y: H - a.y - a.h, width: a.w, height: a.h });
       }
     }
+    viewOff(p);
   }
   return [{ name: baseName(files[0].name) + '-edited.pdf', blob: pdfBlob(await doc.save()) }];
 }
